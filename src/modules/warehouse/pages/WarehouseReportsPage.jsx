@@ -173,6 +173,7 @@ export function WarehouseReportsPage() {
           getDate: (r) => r.issueDate || r.createdAt,
           columns: [
             { key: 'id', header: 'Issue Ref', render: (r) => <span className="font-mono font-bold text-blue-800">{r.id}</span> },
+            { key: 'arNumber', header: 'A.R. Number', render: (r) => <span className="font-mono font-bold text-blue-800">{r.arNumber || '—'}</span> },
             { key: 'materialName', header: 'Material' },
             { key: 'batchNumber', header: 'Batch', render: (r) => <span className="font-mono">{r.batchNumber}</span> },
             { key: 'qty', header: 'Qty', render: (r) => `${r.issuedQty} ${r.unit}` },
@@ -181,6 +182,7 @@ export function WarehouseReportsPage() {
           ],
           csvColumns: [
             { header: 'Issue Ref', key: 'id' },
+            { header: 'A.R. Number', key: 'arNumber' },
             { header: 'Material', key: 'materialName' },
             { header: 'Code', key: 'materialCode' },
             { header: 'Batch', key: 'batchNumber' },
@@ -202,6 +204,7 @@ export function WarehouseReportsPage() {
           columns: [
             { key: 'id', header: 'Return Ref', render: (r) => <span className="font-mono font-bold text-amber-800">{r.id}</span> },
             { key: 'issueId', header: 'Issue Ref', render: (r) => <span className="font-mono">{r.issueId}</span> },
+            { key: 'arNumber', header: 'A.R. Number', render: (r) => <span className="font-mono font-bold text-blue-800">{r.arNumber || '—'}</span> },
             { key: 'materialName', header: 'Material' },
             { key: 'batchNumber', header: 'Batch', render: (r) => <span className="font-mono">{r.batchNumber}</span> },
             { key: 'qty', header: 'Qty', render: (r) => `${r.returnedQty} ${r.unit}` },
@@ -210,6 +213,7 @@ export function WarehouseReportsPage() {
           csvColumns: [
             { header: 'Return Ref', key: 'id' },
             { header: 'Original Issue Ref', key: 'issueId' },
+            { header: 'A.R. Number', key: 'arNumber' },
             { header: 'Material', key: 'materialName' },
             { header: 'Code', key: 'materialCode' },
             { header: 'Batch', key: 'batchNumber' },

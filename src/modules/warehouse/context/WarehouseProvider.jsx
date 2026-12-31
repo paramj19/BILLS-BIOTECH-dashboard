@@ -738,6 +738,7 @@ export function WarehouseProvider({ children }) {
       const created = {
         id,
         quarantineId: lot.id,
+        arNumber: lot.arNumber || '',
         materialName: lot.materialName,
         materialCode: lot.materialCode,
         batchNumber: lot.batchNumber,
@@ -949,6 +950,7 @@ export function WarehouseProvider({ children }) {
         id,
         issueId: issue.id,
         quarantineId: issue.quarantineId,
+        arNumber: issue.arNumber || '',
         materialName: issue.materialName,
         materialCode: issue.materialCode,
         batchNumber: issue.batchNumber,

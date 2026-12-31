@@ -72,6 +72,29 @@ export function migrateWarehouseState(saved) {
     containers = [...containers, ...missingContainers]
   }
 
+  const lotById = new Map(quarantineRecords.map((q) => [q.id, q]))
+
+  // Safely backfill missing A.R. Numbers on existing issues strictly by quarantineId.
+  // Never overwrites existing non-empty A.R. Numbers and never matches by material name.
+  const issues = (saved.issues ?? []).map((iss) => {
+    const existingAr = String(iss.arNumber || '').trim()
+    if (existingAr) return iss
+    const linkedLot = lotById.get(iss.quarantineId)
+    const lotAr = String(linkedLot?.arNumber || '').trim()
+    return lotAr ? { ...iss, arNumber: lotAr } : iss
+  })
+
+  const issueById = new Map(issues.map((iss) => [iss.id, iss]))
+
+  // Safely backfill missing A.R. Numbers on existing returns strictly by issueId.
+  const returns = (saved.returns ?? []).map((ret) => {
+    const existingAr = String(ret.arNumber || '').trim()
+    if (existingAr) return ret
+    const linkedIssue = issueById.get(ret.issueId)
+    const issueAr = String(linkedIssue?.arNumber || '').trim()
+    return issueAr ? { ...ret, arNumber: issueAr } : ret
+  })
+
   return {
     ...saved,
     inwardRecords,
@@ -80,8 +103,8 @@ export function migrateWarehouseState(saved) {
       ...h,
       arNumber: h.arNumber || lotByInwardId.get(h.inwardId)?.arNumber || '',
     })),
-    issues: saved.issues ?? [],
-    returns: saved.returns ?? [],
+    issues,
+    returns,
     activities: saved.activities ?? [],
     containers,
   }
