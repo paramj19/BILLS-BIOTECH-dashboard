@@ -19,7 +19,11 @@ export function NotificationsPage() {
   const [targetFilter, setTargetFilter] = useState('All')
 
   const departments = useMemo(() => {
-    const unique = new Set(notifications.map((n) => n.targetDepartment))
+    const unique = new Set(
+      notifications
+        .map((n) => String(n.targetDepartment || '').trim())
+        .filter((dept) => dept && dept !== 'All')
+    )
     return ['All', ...unique]
   }, [notifications])
 
@@ -29,7 +33,7 @@ export function NotificationsPage() {
   }, [notifications, targetFilter])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Core Shared Service"
         title="Cross-Module Notifications"
@@ -58,7 +62,7 @@ export function NotificationsPage() {
                   key={dept}
                   type="button"
                   onClick={() => setTargetFilter(dept)}
-                  className={`cursor-pointer rounded-lg border px-3.5 py-2 text-[15.5px] font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-lg border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
                     targetFilter === dept
                       ? 'border-blue-700 bg-blue-700 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -81,7 +85,7 @@ export function NotificationsPage() {
               {filtered.map((item) => (
                 <li
                   key={item.id}
-                  className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between ${
+                  className={`flex flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-start sm:justify-between ${
                     item.read ? 'bg-white' : 'bg-blue-50/30'
                   }`}
                 >
@@ -91,7 +95,7 @@ export function NotificationsPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[16px] font-bold text-slate-900">
+                        <span className="text-[13.5px] font-bold text-slate-900">
                           {item.title}
                         </span>
                         <StatusBadge tone={SEVERITY_TONE[item.severity] ?? 'info'}>
@@ -103,10 +107,10 @@ export function NotificationsPage() {
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[15px] leading-relaxed text-slate-600">
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-slate-600">
                         {item.message}
                       </p>
-                      <p className="mt-1 text-[15.5px] text-slate-600">
+                      <p className="mt-1 text-[13px] text-slate-600">
                         Source: {item.sourceModule} •{' '}
                         {new Date(item.createdAt).toLocaleString('en-IN', {
                           day: '2-digit',

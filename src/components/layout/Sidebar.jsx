@@ -10,19 +10,19 @@ function SidebarNavContent({ collapsed, onNavigate }) {
   const { sections } = buildNavigationForPermissions(can)
 
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Main navigation">
-      <div className="space-y-6">
+    <nav className="flex-1 overflow-y-auto px-2.5 py-3.5" aria-label="Main navigation">
+      <div className="space-y-4">
         {sections.map((section) => (
           <div key={section.id}>
             {!collapsed ? (
-              <div className="mb-2 px-3.5 text-[13.5px] font-bold tracking-wider text-slate-500 uppercase">
+              <div className="mb-1.5 px-3 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                 {section.label}
               </div>
             ) : (
-              <div className="mx-auto mb-2 h-px w-8 bg-slate-200" aria-hidden="true" />
+              <div className="mx-auto mb-1.5 h-px w-6 bg-slate-200" aria-hidden="true" />
             )}
 
-            <ul className="space-y-1">
+            <ul className="space-y-0.5">
               {section.items.map((item) => (
                 <li key={item.id}>
                   <NavLink
@@ -31,11 +31,11 @@ function SidebarNavContent({ collapsed, onNavigate }) {
                     onClick={onNavigate}
                     title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
-                      `group relative flex min-h-[48px] items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[17px] font-medium transition-colors ${
+                      `group relative flex min-h-[38px] items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors ${
                         collapsed ? 'justify-center px-0' : ''
                       } ${
                         isActive
-                          ? 'bg-blue-50 font-bold text-blue-900'
+                          ? 'bg-blue-50 font-semibold text-blue-900'
                           : 'text-slate-800 hover:bg-slate-100 hover:text-slate-950'
                       }`
                     }
@@ -44,13 +44,13 @@ function SidebarNavContent({ collapsed, onNavigate }) {
                       <>
                         {isActive && (
                           <span
-                            className="absolute top-2 bottom-2 left-0 w-[4px] rounded-r bg-blue-700"
+                            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r bg-blue-700"
                             aria-hidden="true"
                           />
                         )}
                         <IconResolver
                           name={item.icon}
-                          className={`h-5.5 w-5.5 shrink-0 transition-colors ${
+                          className={`h-4.5 w-4.5 shrink-0 transition-colors ${
                             isActive
                               ? 'text-blue-700'
                               : 'text-slate-500 group-hover:text-slate-700'
@@ -82,11 +82,11 @@ export function Sidebar({
     <>
       <aside
         className={`no-print hidden shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex ${
-          collapsed ? 'w-[84px]' : 'w-[296px]'
+          collapsed ? 'w-[68px]' : 'w-[260px]'
         }`}
       >
         <div
-          className={`flex h-[76px] shrink-0 items-center border-b border-slate-200 px-4 ${
+          className={`flex h-[64px] shrink-0 items-center border-b border-slate-200 px-3.5 ${
             collapsed ? 'justify-center px-2' : 'justify-between'
           }`}
         >
@@ -95,25 +95,25 @@ export function Sidebar({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
-              <PanelLeftClose className="h-5.5 w-5.5" />
+              <PanelLeftClose className="h-4.5 w-4.5" />
             </button>
           )}
         </div>
 
         {collapsed && (
-          <div className="flex justify-center border-b border-slate-200 py-2">
+          <div className="flex justify-center border-b border-slate-200 py-1.5">
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
               aria-label="Expand sidebar"
               title="Expand sidebar"
             >
-              <PanelLeftOpen className="h-5.5 w-5.5" />
+              <PanelLeftOpen className="h-4.5 w-4.5" />
             </button>
           </div>
         )}
@@ -128,16 +128,16 @@ export function Sidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex w-[312px] max-w-[90vw] flex-col border-r border-slate-200 bg-white shadow-2xl">
-            <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-slate-200 px-4">
+          <aside className="relative z-10 flex w-[272px] max-w-[90vw] flex-col border-r border-slate-200 bg-white shadow-2xl">
+            <div className="flex h-[64px] shrink-0 items-center justify-between border-b border-slate-200 px-3.5">
               <BrandLogo />
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-950"
                 aria-label="Close navigation menu"
               >
-                <X className="h-6 w-6" />
+                <X className="h-5 w-5" />
               </button>
             </div>
             <SidebarNavContent collapsed={false} onNavigate={onCloseMobile} />

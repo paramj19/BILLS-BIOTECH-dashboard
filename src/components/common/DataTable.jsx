@@ -21,13 +21,13 @@ export function DataTable({
 
   return (
     <div className={`overflow-x-auto ${className}`}>
-      <table className="w-full border-collapse text-left text-[17px]">
+      <table className="w-full border-collapse text-left text-[14px]">
         <thead>
-          <tr className="border-b-2 border-slate-300 bg-slate-100 text-[16px] font-bold tracking-wide text-slate-800 uppercase">
+          <tr className="border-b border-slate-300 bg-slate-100 text-[12px] font-bold tracking-wide text-slate-700 uppercase">
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`px-5 py-4 whitespace-nowrap ${
+                className={`px-3.5 py-2.5 whitespace-nowrap ${
                   col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                 } ${col.headerClassName ?? ''}`}
               >
@@ -45,7 +45,7 @@ export function DataTable({
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`px-5 py-5 align-middle text-slate-900 ${
+                  className={`px-3.5 py-2.5 align-middle text-slate-900 ${
                     col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                   } ${col.cellClassName ?? ''}`}
                 >

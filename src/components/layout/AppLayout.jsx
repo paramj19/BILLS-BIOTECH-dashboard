@@ -21,11 +21,11 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
-        <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-4 sm:px-5 lg:px-6">
           <Outlet />
         </main>
 
-        <footer className="no-print border-t border-slate-300/80 bg-white px-4 py-4 text-[15px] text-slate-700 sm:px-6 lg:px-8">
+        <footer className="no-print border-t border-slate-300/80 bg-white px-4 py-3 text-[12.5px] text-slate-700 sm:px-5 lg:px-6">
           <div className="mx-auto flex max-w-[1560px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
               <strong className="font-semibold text-slate-700">{APP_CONFIG.companyName}</strong>{' '}

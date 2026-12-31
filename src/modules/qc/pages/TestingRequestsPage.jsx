@@ -59,7 +59,7 @@ export function TestingRequestsPage() {
       key: 'ref',
       header: 'A.R. Number',
       render: (row) => (
-        <div className="font-mono text-[16px] font-bold text-blue-800">
+        <div className="font-mono text-[13.5px] font-bold text-blue-800">
           {row.arNumber || 'Pending in Warehouse'}
         </div>
       ),
@@ -69,8 +69,8 @@ export function TestingRequestsPage() {
       header: 'Material & Supplier',
       render: (row) => (
         <div>
-          <div className="text-[17px] font-bold text-slate-950">{row.materialName}</div>
-          <div className="text-[15.5px] text-slate-700">
+          <div className="text-[14px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[13px] text-slate-700">
             {row.supplierName}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -81,8 +81,8 @@ export function TestingRequestsPage() {
       header: 'Supplier & Qty',
       render: (row) => (
         <div>
-          <div className="text-[16px] font-medium text-slate-900">{row.supplierName}</div>
-          <div className="tabular-nums text-[15px] font-semibold text-slate-700">
+          <div className="text-[13.5px] font-medium text-slate-900">{row.supplierName}</div>
+          <div className="tabular-nums text-[12.5px] font-semibold text-slate-700">
             {row.receivedQty} {row.unit}
           </div>
         </div>
@@ -110,7 +110,7 @@ export function TestingRequestsPage() {
       header: 'A.R. Number',
       render: (row) => (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[16px] font-bold text-blue-800">
+          <span className="font-mono text-[13.5px] font-bold text-blue-800">
             {row.arNumber || 'Pending'}
           </span>
           {row.isFollowUp && <StatusBadge tone="indigo">Follow-Up</StatusBadge>}
@@ -122,8 +122,8 @@ export function TestingRequestsPage() {
       header: 'Material & Supplier',
       render: (row) => (
         <div>
-          <div className="text-[17px] font-bold text-slate-950">{row.materialName}</div>
-          <div className="text-[15.5px] text-slate-700">
+          <div className="text-[14px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[13px] text-slate-700">
             {row.supplierName}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -133,7 +133,7 @@ export function TestingRequestsPage() {
       key: 'qty',
       header: 'Qty',
       render: (row) => (
-        <span className="tabular-nums text-[17px] font-bold text-slate-950">
+        <span className="tabular-nums text-[14px] font-bold text-slate-950">
           {row.receivedQty} {row.unit}
         </span>
       ),
@@ -189,7 +189,7 @@ export function TestingRequestsPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Control (QC)"
         title="Testing Requests"
@@ -218,22 +218,22 @@ export function TestingRequestsPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search QC ref, Warehouse ref, batch..."
-              className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-12 text-[17.5px] text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[14px] text-slate-950 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[17px] text-slate-900 focus:border-blue-700 focus:outline-none"
+            className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[14px] text-slate-900 focus:border-blue-700 focus:outline-none"
             aria-label="Filter request status"
           >
             <option value="All">All Statuses</option>
@@ -303,8 +303,8 @@ export function TestingRequestsPage() {
         }
         extraContent={
           detailTarget?.requestRejectionReason && (
-            <div className="rounded-xl border border-rose-300 bg-rose-50 px-5 py-4 text-[16px] text-rose-950">
-              <div className="text-[14px] font-bold tracking-wide text-rose-800 uppercase">
+            <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-[13.5px] text-rose-950">
+              <div className="text-[12px] font-bold tracking-wide text-rose-800 uppercase">
                 Request Rejection Reason
               </div>
               <p className="mt-1">{detailTarget.requestRejectionReason}</p>

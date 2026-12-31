@@ -1,3 +1,4 @@
+import { appendAuditEntry } from '../audit/auditLogService'
 import { readStorage, writeStorage } from '../storage/storageService'
 
 /**
@@ -89,13 +90,25 @@ export function syncSequenceWithExisting(existingRecords = []) {
           (c) => c.inwardId === inwardId && c.incoming === ar && c.existing === prevAssigned
         )
         if (!alreadyLogged) {
+          const flaggedAt = new Date().toISOString()
           state.conflicts.push({
             inwardId,
             existing: prevAssigned,
             incoming: ar,
-            flaggedAt: new Date().toISOString(),
+            flaggedAt,
           })
           changed = true
+          appendAuditEntry({
+            module: 'Core',
+            entity: 'Numbering',
+            recordId: inwardId,
+            action: 'Numbering Conflict Flagged',
+            actor: 'System',
+            reason: 'Legacy record A.R. Number disagrees with central numbering registry.',
+            summary: `Conflict on ${inwardId}: existing ${prevAssigned} vs incoming ${ar}.`,
+            changes: [{ field: 'arNumber', before: prevAssigned, after: ar }],
+            timestamp: flaggedAt,
+          })
         }
       }
     }
@@ -114,7 +127,7 @@ export function syncSequenceWithExisting(existingRecords = []) {
  * - Immutable: never replaces an already-assigned A.R. Number.
  * - Conflict-safe: if legacy data disagrees with registry, flags conflict without overwriting.
  */
-export function generateArNumberForInward(inwardId, existingArNumber = '') {
+export function generateArNumberForInward(inwardId, existingArNumber = '', actor = 'Warehouse') {
   const key = String(inwardId || '').trim()
   if (!key) {
     throw new Error('Cannot generate A.R. Number without an inward record reference.')
@@ -127,13 +140,25 @@ export function generateArNumberForInward(inwardId, existingArNumber = '') {
   // Preserve already-assigned number on record (flag if central registry differs).
   if (existing) {
     if (recorded && recorded !== existing) {
+      const flaggedAt = new Date().toISOString()
       state.conflicts.push({
         inwardId: key,
         existing,
         incoming: recorded,
-        flaggedAt: new Date().toISOString(),
+        flaggedAt,
       })
       saveNumberingState(state)
+      appendAuditEntry({
+        module: 'Core',
+        entity: 'Numbering',
+        recordId: key,
+        action: 'Numbering Conflict Flagged',
+        actor,
+        reason: 'Existing inward A.R. Number conflicts with central registry.',
+        summary: `Conflict on ${key}: kept ${existing}, registry had ${recorded}.`,
+        changes: [{ field: 'arNumber', before: recorded, after: existing }],
+        timestamp: flaggedAt,
+      })
       return { arNumber: existing, created: false, conflict: true }
     }
     if (!recorded) {
@@ -162,6 +187,16 @@ export function generateArNumberForInward(inwardId, existingArNumber = '') {
   state.nextSeqByYear[year] = nextSeq + 1
   state.assignedArByInward[key] = arNumber
   saveNumberingState(state)
+
+  appendAuditEntry({
+    module: 'Core',
+    entity: 'Numbering',
+    recordId: key,
+    action: 'A.R. Number Assigned',
+    actor,
+    summary: `Assigned sequential A.R. Number ${arNumber} to inward ${key}.`,
+    changes: [{ field: 'arNumber', before: '', after: arNumber }],
+  })
 
   return { arNumber, created: true, conflict: false }
 }

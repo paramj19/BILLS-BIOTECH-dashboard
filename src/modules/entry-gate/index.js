@@ -25,3 +25,4 @@ export {
   getOutgoingFinishedGoodsDispatches,
   applyQaDispatchDecision,
 } from './services/entryGateDispatchBridge'
+export { MATERIAL_STATUS } from './utils/constants'

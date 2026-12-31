@@ -106,13 +106,13 @@ function MaterialFormContent({ defaultDirection, initialData, onClose, onSave })
     >
       <form id="material-form" onSubmit={handleSubmit} className="space-y-4">
         {isIncoming ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-[15.5px] text-blue-900">
+          <div className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-[13px] text-blue-900">
             <Info className="mt-0.5 h-4.5 w-4.5 shrink-0 text-blue-700" />
             <span>Saving this automatically alerts the <strong>Warehouse</strong> team.</span>
           </div>
         ) : (
           form.category === 'Finished Goods' && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-[15.5px] text-amber-950">
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-950">
               <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-700" />
               <span>
                 Finished goods stay locked until <strong>QA approves</strong> before exit.
@@ -218,7 +218,7 @@ function MaterialFormContent({ defaultDirection, initialData, onClose, onSave })
                 error={errors.quantityDetails}
                 placeholder="e.g., 30 Shipper Cartons"
               />
-              <div className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-[14.5px] text-blue-950">
+              <div className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-[12.5px] text-blue-950">
                 {form.batchNumber ? (
                   <>
                     <strong>Batch Number (Read-Only):</strong>{' '}

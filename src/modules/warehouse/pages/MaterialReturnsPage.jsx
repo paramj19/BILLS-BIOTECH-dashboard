@@ -5,6 +5,8 @@ import { Card } from '../../../components/common/Card'
 import { DataTable } from '../../../components/common/DataTable'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatusBadge } from '../../../components/common/StatusBadge'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { WAREHOUSE_PERMISSIONS } from '../permissions'
 import { MaterialReturnModal } from '../components/MaterialReturnModal'
 import { WarehouseDetailModal } from '../components/WarehouseDetailModal'
 import { useWarehouse } from '../hooks/useWarehouse'
@@ -12,6 +14,8 @@ import { ISSUE_STATUS } from '../utils/constants'
 import { formatDateTime } from '../utils/formatters'
 
 export function MaterialReturnsPage() {
+  const { can } = usePermission()
+  const canReturn = can(WAREHOUSE_PERMISSIONS.RETURN)
   const { issues, returns, createMaterialReturn } = useWarehouse()
   const [modalOpen, setModalOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -35,8 +39,8 @@ export function MaterialReturnsPage() {
       header: 'Return & Issue Ref',
       render: (row) => (
         <div>
-          <div className="font-mono text-[15px] font-bold text-amber-800">{row.id}</div>
-          <div className="font-mono text-[15.5px] text-slate-600">From {row.issueId}</div>
+          <div className="font-mono text-[12.5px] font-bold text-amber-800">{row.id}</div>
+          <div className="font-mono text-[13px] text-slate-600">From {row.issueId}</div>
         </div>
       ),
     },
@@ -45,8 +49,8 @@ export function MaterialReturnsPage() {
       header: 'Material & A.R.',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.materialName}</div>
-          <div className="font-mono text-[15px] text-blue-800">
+          <div className="text-[13px] font-bold text-slate-900">{row.materialName}</div>
+          <div className="font-mono text-[12.5px] text-blue-800">
             A.R.: {row.arNumber || '—'}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -56,7 +60,7 @@ export function MaterialReturnsPage() {
       key: 'qty',
       header: 'Returned Qty',
       render: (row) => (
-        <span className="tabular-nums text-[15.5px] font-bold text-amber-900">
+        <span className="tabular-nums text-[13px] font-bold text-amber-900">
           {row.returnedQty} {row.unit}
         </span>
       ),
@@ -64,7 +68,7 @@ export function MaterialReturnsPage() {
     {
       key: 'reason',
       header: 'Reason',
-      render: (row) => <span className="text-[16px] text-slate-700">{row.reason}</span>,
+      render: (row) => <span className="text-[13.5px] text-slate-700">{row.reason}</span>,
     },
     {
       key: 'status',
@@ -88,20 +92,24 @@ export function MaterialReturnsPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse"
         title="Material Returns"
         subtitle="Record unused or returned material linked to its original issue reference."
         actions={
-          <Button size="lg" onClick={() => setModalOpen(true)}>
-            <Plus className="h-5 w-5" />
-            Record Return
-          </Button>
+          canReturn ? (
+            <Button size="lg" onClick={() => setModalOpen(true)}>
+              <Plus className="h-5 w-5" />
+              Record Return
+            </Button>
+          ) : (
+            <StatusBadge tone="neutral">Read-Only</StatusBadge>
+          )
         }
       />
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] text-amber-950">
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[12.5px] text-amber-950">
         <AlertTriangle className="mt-0.5 h-5.5 w-5.5 shrink-0 text-amber-700" />
         <span>
           <strong>Important Control:</strong> Returned material does <strong>not</strong> automatically re-enter available inventory. It is held separately as <strong>Awaiting Assessment</strong>.
@@ -111,13 +119,13 @@ export function MaterialReturnsPage() {
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 p-4">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search return ref, issue ref, material, batch..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
         </div>

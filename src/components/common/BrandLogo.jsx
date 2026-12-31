@@ -3,9 +3,9 @@ export function BrandLogo({ compact = false, light = false }) {
   const subtitleColor = light ? 'text-blue-100' : 'text-slate-700'
 
   return (
-    <div className="flex items-center gap-3 select-none">
+    <div className="flex items-center gap-2.5 select-none">
       <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-xs ${
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg shadow-xs ${
           light
             ? 'bg-white/15 ring-1 ring-white/25'
             : 'bg-blue-700 ring-1 ring-blue-800/20'
@@ -13,7 +13,7 @@ export function BrandLogo({ compact = false, light = false }) {
       >
         <svg
           viewBox="0 0 24 24"
-          className="h-6 w-6 text-white"
+          className="h-5 w-5 text-white"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -29,10 +29,10 @@ export function BrandLogo({ compact = false, light = false }) {
       </div>
       {!compact && (
         <div className="min-w-0 leading-tight">
-          <div className={`truncate text-[18px] font-bold tracking-tight ${titleColor}`}>
+          <div className={`truncate text-[15px] font-bold tracking-tight ${titleColor}`}>
             Bills Biotech
           </div>
-          <div className={`truncate text-[14px] font-medium ${subtitleColor}`}>
+          <div className={`truncate text-[11.5px] font-medium ${subtitleColor}`}>
             Management System
           </div>
         </div>

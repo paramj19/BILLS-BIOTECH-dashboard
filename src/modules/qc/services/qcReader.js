@@ -1,4 +1,5 @@
 import { loadQcState } from './qcStorage'
+import { evaluateQcApprovalIntegrity, getSecondReviewStatus } from '../utils/qcRules'
 
 /**
  * Public read-only interface exposing QC-prepared COA records and their
@@ -12,6 +13,8 @@ export function getQcCoaRecords() {
   return (qc.decisions ?? []).map((decision) => {
     const request = reqById.get(decision.qcRequestId) ?? null
     const tests = (qc.testRecords ?? []).filter((t) => t.qcRequestId === decision.qcRequestId)
+    const reviewStatus = getSecondReviewStatus(request)
+    const integrity = evaluateQcApprovalIntegrity({ request, decision, tests })
     return {
       qcDecisionId: decision.id,
       qcRequestId: decision.qcRequestId,
@@ -29,8 +32,19 @@ export function getQcCoaRecords() {
       releasedUnit: decision.releasedUnit || request?.unit || '',
       retestDate: decision.retestDate || '',
       causeTag: decision.causeTag || null,
-      qcSecondReviewer: request?.reviewedBy || '',
-      qcSecondReviewedAt: request?.reviewedAt || null,
+      // Only expose qcSecondReviewer/qcSecondReviewedAt as verified when complete & consistent.
+      qcSecondReviewer: reviewStatus.isComplete ? reviewStatus.reviewer : '',
+      qcSecondReviewedAt: reviewStatus.isComplete ? reviewStatus.reviewedAt : null,
+      qcSecondReviewDisplay: reviewStatus.reviewer || '',
+      qcSecondReviewStatus: reviewStatus,
+      qcReviewHistory: reviewStatus.reviewHistory,
+      qcIntegrityWarning: integrity.hasWarning
+        ? {
+            hasWarning: true,
+            isLegacyUnreviewed: integrity.isLegacyUnreviewed,
+            warnings: integrity.warnings,
+          }
+        : null,
       retestAttempt: Number(request?.retestAttempt || 0),
       sourceType: request?.sourceType || 'Warehouse Incoming Material',
       tests: tests.map((t) => ({

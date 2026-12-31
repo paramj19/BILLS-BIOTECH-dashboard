@@ -15,6 +15,8 @@ import { Card } from '../../../components/common/Card'
 import { DataTable } from '../../../components/common/DataTable'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatusBadge } from '../../../components/common/StatusBadge'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { ENTRY_GATE_PERMISSIONS } from '../permissions'
 import { DetailDrawerModal } from '../components/DetailDrawerModal'
 import { GatePassPrintModal } from '../components/GatePassPrintModal'
 import { RejectionModal } from '../components/RejectionModal'
@@ -36,6 +38,10 @@ const QUICK_TABS = [
 
 export function VisitorManagementPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { can } = usePermission()
+  const canCreate = can(ENTRY_GATE_PERMISSIONS.CREATE)
+  const canEdit = can(ENTRY_GATE_PERMISSIONS.EDIT)
+  const canApprove = can(ENTRY_GATE_PERMISSIONS.APPROVE)
   const {
     visitors,
     gatePasses,
@@ -51,7 +57,7 @@ export function VisitorManagementPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const nowMs = useNow()
-  const [formOpen, setFormOpen] = useState(() => searchParams.get('action') === 'new')
+  const [formOpen, setFormOpen] = useState(() => canCreate && searchParams.get('action') === 'new')
   const [editingVisitor, setEditingVisitor] = useState(null)
   const [detailVisitor, setDetailVisitor] = useState(null)
   const [rejectTarget, setRejectTarget] = useState(null)
@@ -103,8 +109,8 @@ export function VisitorManagementPage() {
       header: 'Visitor',
       render: (row) => (
         <div>
-          <div className="text-[16px] font-bold text-slate-900">{row.name}</div>
-          <div className="text-[15.5px] text-slate-600">
+          <div className="text-[13.5px] font-bold text-slate-900">{row.name}</div>
+          <div className="text-[13px] text-slate-600">
             {row.company} • {row.mobile}
           </div>
         </div>
@@ -115,8 +121,8 @@ export function VisitorManagementPage() {
       header: 'Meeting With',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-semibold text-slate-800">{row.hostName}</div>
-          <div className="text-[15.5px] text-slate-600">{row.department}</div>
+          <div className="text-[13px] font-semibold text-slate-800">{row.hostName}</div>
+          <div className="text-[13px] text-slate-600">{row.department}</div>
         </div>
       ),
     },
@@ -124,7 +130,7 @@ export function VisitorManagementPage() {
       key: 'time',
       header: 'Time & Stay',
       render: (row) => (
-        <div className="tabular-nums text-[16px] text-slate-700">
+        <div className="tabular-nums text-[13.5px] text-slate-700">
           {row.entryTime ? (
             <div className="font-semibold text-emerald-700">In: {formatTimeOnly(row.entryTime)}</div>
           ) : (
@@ -134,7 +140,7 @@ export function VisitorManagementPage() {
             <div className="text-slate-600">Out: {formatTimeOnly(row.exitTime)}</div>
           )}
           {row.entryTime && (
-            <div className="mt-0.5 text-[15.5px] font-bold text-blue-800">
+            <div className="mt-0.5 text-[13px] font-bold text-blue-800">
               Stay: {formatDuration(row.entryTime, row.exitTime, nowMs)}
             </div>
           )}
@@ -156,7 +162,7 @@ export function VisitorManagementPage() {
       align: 'right',
       render: (row) => (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {row.status === VISITOR_STATUS.DRAFT && (
+          {canEdit && row.status === VISITOR_STATUS.DRAFT && (
             <Button
               variant="primary"
               size="sm"
@@ -167,7 +173,7 @@ export function VisitorManagementPage() {
             </Button>
           )}
 
-          {row.status === VISITOR_STATUS.PENDING && (
+          {canApprove && row.status === VISITOR_STATUS.PENDING && (
             <>
               <Button
                 variant="success"
@@ -190,26 +196,30 @@ export function VisitorManagementPage() {
 
           {row.status === VISITOR_STATUS.APPROVED && (
             <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleOpenOrGeneratePass(row)}
-              >
-                <IdCard className="h-4 w-4 text-blue-700" />
-                {row.passNumber ? 'Print Pass' : 'Make Pass'}
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => checkInVisitor(row.id)}
-              >
-                <LogIn className="h-4 w-4" />
-                Check In
-              </Button>
+              {(row.passNumber || canEdit) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleOpenOrGeneratePass(row)}
+                >
+                  <IdCard className="h-4 w-4 text-blue-700" />
+                  {row.passNumber ? 'Print Pass' : 'Make Pass'}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => checkInVisitor(row.id)}
+                >
+                  <LogIn className="h-4 w-4" />
+                  Check In
+                </Button>
+              )}
             </>
           )}
 
-          {row.status === VISITOR_STATUS.INSIDE && (
+          {canEdit && row.status === VISITOR_STATUS.INSIDE && (
             <Button
               variant="primary"
               size="sm"
@@ -233,35 +243,39 @@ export function VisitorManagementPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Entry Gate"
         title="Visitors"
         subtitle="Add visitors, record host approval, issue passes, and mark Check In / Check Out."
         actions={
-          <Button
-            size="lg"
-            onClick={() => {
-              setEditingVisitor(null)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="h-5 w-5" />
-            New Visitor
-          </Button>
+          canCreate ? (
+            <Button
+              size="lg"
+              onClick={() => {
+                setEditingVisitor(null)
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="h-5 w-5" />
+              New Visitor
+            </Button>
+          ) : (
+            <StatusBadge tone="neutral">Read-Only</StatusBadge>
+          )
         }
       />
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, company, phone, or host..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-10 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
 
@@ -276,7 +290,7 @@ export function VisitorManagementPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setStatusFilter(tab.key)}
-                  className={`cursor-pointer rounded-lg border px-3.5 py-2 text-[15.5px] font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-lg border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
                     statusFilter === tab.key
                       ? 'border-blue-700 bg-blue-700 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -330,9 +344,10 @@ export function VisitorManagementPage() {
         footerActions={
           detailVisitor && (
             <>
-              {(detailVisitor.status === VISITOR_STATUS.DRAFT ||
-                detailVisitor.status === VISITOR_STATUS.PENDING ||
-                detailVisitor.status === VISITOR_STATUS.REJECTED) && (
+              {canEdit &&
+                (detailVisitor.status === VISITOR_STATUS.DRAFT ||
+                  detailVisitor.status === VISITOR_STATUS.PENDING ||
+                  detailVisitor.status === VISITOR_STATUS.REJECTED) && (
                 <Button
                   variant="secondary"
                   onClick={() => {
@@ -385,7 +400,7 @@ export function VisitorManagementPage() {
         }
         extraContent={
           detailVisitor?.rejectionReason && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[15.5px] text-rose-900">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-900">
               <div className="text-[12px] font-bold tracking-wide text-rose-700 uppercase">
                 Rejection Reason
               </div>

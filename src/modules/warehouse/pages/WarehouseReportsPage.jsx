@@ -224,7 +224,11 @@ export function WarehouseReportsPage() {
   }, [activeTab, inwardRecords, quarantineRecords, qcHandovers, inventoryItems, issues, returns])
 
   const statusOptions = useMemo(() => {
-    const unique = new Set(baseReport.rows.map(baseReport.getStatus))
+    const unique = new Set(
+      baseReport.rows
+        .map((r) => String(baseReport.getStatus(r) || '').trim())
+        .filter((v) => v && v !== 'All')
+    )
     return ['All', ...unique]
   }, [baseReport])
 
@@ -248,7 +252,7 @@ export function WarehouseReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse"
         title="Warehouse Reports"
@@ -279,7 +283,7 @@ export function WarehouseReportsPage() {
             key={tab.id}
             type="button"
             onClick={() => handleTabChange(tab.id)}
-            className={`cursor-pointer rounded-xl border px-4 py-2.5 text-[16px] font-semibold transition-colors ${
+            className={`cursor-pointer rounded-xl border px-4 py-2.5 text-[13.5px] font-semibold transition-colors ${
               activeTab === tab.id
                 ? 'border-blue-700 bg-blue-700 text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -298,20 +302,20 @@ export function WarehouseReportsPage() {
 
         <div className="no-print grid grid-cols-1 gap-3 border-b border-slate-100 p-4 md:grid-cols-2 xl:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search records..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-[16px] text-slate-900 focus:border-blue-600 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[16px] text-slate-800 focus:border-blue-600 focus:outline-none"
+            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[13.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
             aria-label="Filter report status"
           >
             {statusOptions.map((st) => (
@@ -326,14 +330,14 @@ export function WarehouseReportsPage() {
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="min-h-[52px] min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-800"
+              className="min-h-[40px] min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[12.5px] text-slate-800"
               aria-label="From date"
             />
             <input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="min-h-[52px] min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-800"
+              className="min-h-[40px] min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[12.5px] text-slate-800"
               aria-label="To date"
             />
             {(search || statusFilter !== 'All' || dateFrom || dateTo) && (

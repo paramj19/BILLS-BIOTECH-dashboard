@@ -14,6 +14,8 @@ import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatCard } from '../../../components/common/StatCard'
 import { StatusBadge } from '../../../components/common/StatusBadge'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { ENTRY_GATE_PERMISSIONS } from '../permissions'
 import { RejectionModal } from '../components/RejectionModal'
 import { useEntryGate } from '../hooks/useEntryGate'
 import {
@@ -26,6 +28,10 @@ import { formatTimeOnly, isSameLocalDay } from '../utils/formatters'
 
 export function GateDashboardPage() {
   const navigate = useNavigate()
+  const { can } = usePermission()
+  const canCreate = can(ENTRY_GATE_PERMISSIONS.CREATE)
+  const canApprove = can(ENTRY_GATE_PERMISSIONS.APPROVE)
+  const canReset = can(ENTRY_GATE_PERMISSIONS.RESET_DEMO)
   const {
     visitors,
     vehicles,
@@ -68,67 +74,71 @@ export function GateDashboardPage() {
   ).length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Security Office"
         title="Entry Gate Dashboard"
         subtitle="Quickly register visitors, vehicles, and materials or check today's gate status."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setConfirmResetOpen(true)}
-          >
-            <RotateCcw className="h-4 w-4" />
-            Reset Demo
-          </Button>
+          canReset && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setConfirmResetOpen(true)}
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Demo
+            </Button>
+          )
         }
       />
 
       {/* Big Primary Action Buttons right at the top */}
+      {canCreate && (
       <section aria-label="Quick gate actions" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => navigate('/entry-gate/visitors?action=new')}
-          className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-blue-700 bg-blue-700 px-5 py-4.5 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
+          className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-blue-700 bg-blue-700 px-4 py-2.5.5 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
         >
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
             <UserPlus className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <div className="text-[17px] font-bold">+ New Visitor</div>
-            <div className="text-[15.5px] text-blue-100">Log entry & get pass</div>
+            <div className="text-[14px] font-bold">+ New Visitor</div>
+            <div className="text-[13px] text-blue-100">Log entry & get pass</div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/entry-gate/vehicles?action=new')}
-          className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-200 bg-white px-5 py-4.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
+          className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
         >
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
             <Truck className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <div className="text-[17px] font-bold">+ New Vehicle</div>
-            <div className="text-[15.5px] text-slate-600">Arrival & checklist</div>
+            <div className="text-[14px] font-bold">+ New Vehicle</div>
+            <div className="text-[13px] text-slate-600">Arrival & checklist</div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/entry-gate/materials?action=new')}
-          className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-200 bg-white px-5 py-4.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
+          className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
         >
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
             <Package className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <div className="text-[17px] font-bold">+ Material Entry</div>
-            <div className="text-[15.5px] text-slate-600">Incoming or dispatch</div>
+            <div className="text-[14px] font-bold">+ Material Entry</div>
+            <div className="text-[13px] text-slate-600">Incoming or dispatch</div>
           </div>
         </button>
       </section>
+      )}
 
       {/* 4 Headline KPIs */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -167,7 +177,7 @@ export function GateDashboardPage() {
       </section>
 
       {/* Action Needed Lists */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* Waiting Host Approvals */}
         <Card>
           <CardHeader
@@ -181,24 +191,25 @@ export function GateDashboardPage() {
           />
           <CardContent className="p-0">
             {pendingHostApprovals.length === 0 ? (
-              <p className="px-6 py-8 text-center text-[15px] text-slate-600">
+              <p className="px-6 py-8 text-center text-[12.5px] text-slate-600">
                 No visitors waiting right now.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {pendingHostApprovals.map((v) => (
-                  <li key={v.id} className="space-y-3 px-6 py-4">
+                  <li key={v.id} className="space-y-3 px-4 py-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-[16px] font-bold text-slate-900">{v.name}</div>
-                        <div className="text-[15.5px] text-slate-600">
+                        <div className="text-[13.5px] font-bold text-slate-900">{v.name}</div>
+                        <div className="text-[13px] text-slate-600">
                           {v.company} • Meeting <strong>{v.hostName}</strong>
                         </div>
                       </div>
-                      <span className="shrink-0 tabular-nums text-[15.5px] font-medium text-slate-600">
+                      <span className="shrink-0 tabular-nums text-[13px] font-medium text-slate-600">
                         {formatTimeOnly(v.expectedArrival)}
                       </span>
                     </div>
+                    {canApprove && (
                     <div className="flex flex-wrap gap-2.5">
                       <Button
                         variant="success"
@@ -217,6 +228,7 @@ export function GateDashboardPage() {
                         Reject
                       </Button>
                     </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -225,7 +237,7 @@ export function GateDashboardPage() {
         </Card>
 
         {/* Dispatches Held for QA + Recent Activity */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Card>
             <CardHeader
               title="Trucks Waiting for QA Approval"
@@ -242,22 +254,22 @@ export function GateDashboardPage() {
             />
             <CardContent className="p-0">
               {pendingQaDispatches.length === 0 ? (
-                <p className="px-6 py-6 text-center text-[15px] text-slate-600">
+                <p className="px-6 py-6 text-center text-[12.5px] text-slate-600">
                   No trucks currently waiting for QA.
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {pendingQaDispatches.map((m) => (
-                    <li key={m.id} className="px-6 py-4">
+                    <li key={m.id} className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[15px] font-bold text-slate-900">
+                        <span className="font-mono text-[12.5px] font-bold text-slate-900">
                           {m.vehicleNumber}
                         </span>
                         <StatusBadge tone="warning" dot>
                           QA Pending
                         </StatusBadge>
                       </div>
-                      <p className="mt-1 text-[16px] font-medium text-slate-700">
+                      <p className="mt-1 text-[13.5px] font-medium text-slate-700">
                         {m.customerName}{m.batchNumber ? ` • Batch ${m.batchNumber}` : ''}
                       </p>
                     </li>
@@ -285,12 +297,12 @@ export function GateDashboardPage() {
                 {activities.slice(0, 5).map((act) => (
                   <li key={act.id} className="flex items-start justify-between gap-3 px-6 py-3.5">
                     <div className="min-w-0">
-                      <div className="text-[15.5px] font-semibold text-slate-900">
+                      <div className="text-[13px] font-semibold text-slate-900">
                         {act.action}
                       </div>
-                      <p className="text-[16px] text-slate-600">{act.summary}</p>
+                      <p className="text-[13.5px] text-slate-600">{act.summary}</p>
                     </div>
-                    <span className="shrink-0 tabular-nums text-[15.5px] font-medium text-slate-600">
+                    <span className="shrink-0 tabular-nums text-[13px] font-medium text-slate-600">
                       {formatTimeOnly(act.timestamp)}
                     </span>
                   </li>

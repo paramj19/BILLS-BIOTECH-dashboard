@@ -98,8 +98,8 @@ export function InventoryManagementPage() {
       header: 'Material & Code',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.materialName}</div>
-          <div className="font-mono text-[15.5px] text-slate-600">{row.materialCode}</div>
+          <div className="text-[13px] font-bold text-slate-900">{row.materialName}</div>
+          <div className="font-mono text-[13px] text-slate-600">{row.materialCode}</div>
         </div>
       ),
     },
@@ -108,10 +108,10 @@ export function InventoryManagementPage() {
       header: 'A.R. Number / Expiry',
       render: (row) => (
         <div>
-          <div className="font-mono text-[16px] font-bold text-blue-800">
+          <div className="font-mono text-[13.5px] font-bold text-blue-800">
             {row.arNumber || 'Pending Confirmation'}
           </div>
-          <div className="text-[14.5px] text-slate-600">
+          <div className="text-[12.5px] text-slate-600">
             {row.batchNumber ? `Batch: ${row.batchNumber} • ` : ''}
             {row.expiryDate ? `Exp: ${formatDateOnly(row.expiryDate)}` : row.supplierName}
           </div>
@@ -125,15 +125,15 @@ export function InventoryManagementPage() {
         <div>
           {activeTab === 'approved' ? (
             <>
-              <div className="tabular-nums text-[16px] font-bold text-emerald-800">
+              <div className="tabular-nums text-[13.5px] font-bold text-emerald-800">
                 {row.availableQty} {row.unit}
               </div>
-              <div className="tabular-nums text-[15.5px] text-slate-600">
+              <div className="tabular-nums text-[13px] text-slate-600">
                 of {row.receivedQty} {row.unit} ({row.issuedQty} issued)
               </div>
             </>
           ) : (
-            <div className="tabular-nums text-[15.5px] font-bold text-slate-700">
+            <div className="tabular-nums text-[13px] font-bold text-slate-700">
               {row.receivedQty} {row.unit}
             </div>
           )}
@@ -143,7 +143,7 @@ export function InventoryManagementPage() {
     {
       key: 'location',
       header: 'Storage Location',
-      render: (row) => <span className="text-[16px] text-slate-700">{row.storageLocation}</span>,
+      render: (row) => <span className="text-[13.5px] text-slate-700">{row.storageLocation}</span>,
     },
     {
       key: 'status',
@@ -176,15 +176,15 @@ export function InventoryManagementPage() {
     {
       key: 'id',
       header: 'Issue Ref',
-      render: (row) => <span className="font-mono text-[15px] font-bold text-blue-800">{row.id}</span>,
+      render: (row) => <span className="font-mono text-[12.5px] font-bold text-blue-800">{row.id}</span>,
     },
     {
       key: 'material',
       header: 'Material & Batch',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.materialName}</div>
-          <div className="font-mono text-[15px] text-blue-800">
+          <div className="text-[13px] font-bold text-slate-900">{row.materialName}</div>
+          <div className="font-mono text-[12.5px] text-blue-800">
             A.R.: {row.arNumber || '—'}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -194,7 +194,7 @@ export function InventoryManagementPage() {
       key: 'qty',
       header: 'Issued Qty',
       render: (row) => (
-        <span className="tabular-nums text-[15.5px] font-bold text-slate-900">
+        <span className="tabular-nums text-[13px] font-bold text-slate-900">
           {row.issuedQty} {row.unit}
         </span>
       ),
@@ -204,15 +204,15 @@ export function InventoryManagementPage() {
       header: 'Department & By',
       render: (row) => (
         <div>
-          <div className="text-[15px] font-medium text-slate-900">{row.department}</div>
-          <div className="text-[15.5px] text-slate-600">{row.requestedBy}</div>
+          <div className="text-[12.5px] font-medium text-slate-900">{row.department}</div>
+          <div className="text-[13px] text-slate-600">{row.requestedBy}</div>
         </div>
       ),
     },
     {
       key: 'date',
       header: 'Issue Date',
-      render: (row) => <span className="tabular-nums text-[16px] text-slate-700">{formatDateTime(row.issueDate)}</span>,
+      render: (row) => <span className="tabular-nums text-[13.5px] text-slate-700">{formatDateTime(row.issueDate)}</span>,
     },
   ]
 
@@ -222,8 +222,8 @@ export function InventoryManagementPage() {
       header: 'Return / Issue Ref',
       render: (row) => (
         <div>
-          <div className="font-mono text-[15px] font-bold text-amber-800">{row.id}</div>
-          <div className="font-mono text-[15.5px] text-slate-600">From {row.issueId}</div>
+          <div className="font-mono text-[12.5px] font-bold text-amber-800">{row.id}</div>
+          <div className="font-mono text-[13px] text-slate-600">From {row.issueId}</div>
         </div>
       ),
     },
@@ -232,8 +232,8 @@ export function InventoryManagementPage() {
       header: 'Material & Batch',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.materialName}</div>
-          <div className="font-mono text-[15px] text-blue-800">
+          <div className="text-[13px] font-bold text-slate-900">{row.materialName}</div>
+          <div className="font-mono text-[12.5px] text-blue-800">
             A.R.: {row.arNumber || '—'}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -243,7 +243,7 @@ export function InventoryManagementPage() {
       key: 'qty',
       header: 'Returned Qty',
       render: (row) => (
-        <span className="tabular-nums text-[15.5px] font-bold text-amber-900">
+        <span className="tabular-nums text-[13px] font-bold text-amber-900">
           {row.returnedQty} {row.unit}
         </span>
       ),
@@ -251,7 +251,7 @@ export function InventoryManagementPage() {
     {
       key: 'reason',
       header: 'Reason',
-      render: (row) => <span className="text-[16px] text-slate-700">{row.reason}</span>,
+      render: (row) => <span className="text-[13.5px] text-slate-700">{row.reason}</span>,
     },
     {
       key: 'status',
@@ -265,7 +265,7 @@ export function InventoryManagementPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse"
         title="Inventory Management"
@@ -299,7 +299,7 @@ export function InventoryManagementPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-[16px] font-semibold transition-colors ${
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-[13.5px] font-semibold transition-colors ${
                     activeTab === tab.id
                       ? 'border-blue-700 bg-blue-700 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -307,7 +307,7 @@ export function InventoryManagementPage() {
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[14px] font-bold tabular-nums ${
+                    className={`rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums ${
                       activeTab === tab.id
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-100 text-slate-800'
@@ -321,13 +321,13 @@ export function InventoryManagementPage() {
           </div>
 
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search material, code, batch, A.R. no., or supplier..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
         </div>

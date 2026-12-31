@@ -70,16 +70,16 @@ export function LoginPage() {
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Modular Enterprise Platform
             </span>
-            <h1 className="mt-5 text-[28px] font-semibold leading-tight tracking-tight text-white lg:text-[34px]">
+            <h1 className="mt-5 text-[21px] font-semibold leading-tight tracking-tight text-white lg:text-[26px]">
               Bills Biotech Management System
             </h1>
-            <p className="mt-4 text-[15.5px] leading-relaxed text-slate-300">
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-300">
               Registry-driven pharmaceutical manufacturing platform with independent
               modules, shared permissions, and cross-module notifications.
             </p>
           </div>
 
-          <ul className="mt-8 space-y-3 text-[15px] text-slate-200">
+          <ul className="mt-8 space-y-3 text-[12.5px] text-slate-200">
             <li className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
               <span><strong>Active Module:</strong> Security Office / Entry Gate Management</span>
@@ -105,24 +105,24 @@ export function LoginPage() {
 
       <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
         <div className="w-full max-w-[540px]">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-8">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[24px] font-bold tracking-tight text-slate-900">
+                <h2 className="text-[18px] font-bold tracking-tight text-slate-900">
                   Sign in to Workspace
                 </h2>
-                <p className="mt-1 text-[15.5px] text-slate-600">
+                <p className="mt-1 text-[13px] text-slate-600">
                   Select a demo role to enter the application shell.
                 </p>
               </div>
-              <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[15px] font-semibold text-blue-700">
+              <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[12.5px] font-semibold text-blue-700">
                 Simulated
               </span>
             </div>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-5">
               <div>
-                <label className="mb-2 block text-[15.5px] font-bold tracking-wide text-slate-700 uppercase">
+                <label className="mb-2 block text-[13px] font-bold tracking-wide text-slate-700 uppercase">
                   Select Role
                 </label>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -145,13 +145,13 @@ export function LoginPage() {
                         />
                         <div className="min-w-0">
                           <div
-                            className={`truncate text-[15.5px] font-semibold ${
+                            className={`truncate text-[13px] font-semibold ${
                               active ? 'text-blue-900' : 'text-slate-900'
                             }`}
                           >
                             {role.label}
                           </div>
-                          <div className="truncate text-[15.5px] text-slate-600">
+                          <div className="truncate text-[13px] text-slate-600">
                             {role.demoUser.name}
                           </div>
                         </div>
@@ -165,7 +165,7 @@ export function LoginPage() {
                 <div>
                   <label
                     htmlFor="demo-email"
-                    className="mb-1.5 block text-[15px] font-semibold text-slate-800"
+                    className="mb-1.5 block text-[12.5px] font-semibold text-slate-800"
                   >
                     Demo Work Email
                   </label>
@@ -175,19 +175,19 @@ export function LoginPage() {
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     required
-                    className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+                    className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[13.5px] text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="demo-password"
-                    className="mb-1.5 block text-[15px] font-semibold text-slate-800"
+                    className="mb-1.5 block text-[12.5px] font-semibold text-slate-800"
                   >
                     Password (Simulated)
                   </label>
                   <div className="relative">
                     <Lock
-                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                      className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -195,14 +195,14 @@ export function LoginPage() {
                       type="password"
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
-                      className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-[16px] text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+                      className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3.5 pl-9 text-[13.5px] text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
 
               {selectedRole && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-[15.5px] text-slate-700">
+                <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-[13px] text-slate-700">
                   <Info className="mt-0.5 h-4.5 w-4.5 shrink-0 text-blue-700" aria-hidden="true" />
                   <p>
                     <strong className="text-slate-900">{selectedRole.demoUser.name}:</strong>{' '}
@@ -213,7 +213,7 @@ export function LoginPage() {
 
               <button
                 type="submit"
-                className="flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-[16.5px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus:ring-2 focus:ring-blue-600/30 focus:outline-none"
+                className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-[13.5px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus:ring-2 focus:ring-blue-600/30 focus:outline-none"
               >
                 Continue as {selectedRole?.label}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

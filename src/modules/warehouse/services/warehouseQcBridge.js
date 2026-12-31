@@ -1,3 +1,4 @@
+import { appendAuditEntry, diffRecordChanges } from '../../../core/audit/auditLogService'
 import { loadWarehouseState, saveWarehouseState } from './warehouseStorage'
 import { QC_HANDOVER_STATUS, QUARANTINE_STATUS } from '../utils/constants'
 import { deriveContainerStatus } from '../utils/containerUtils'
@@ -159,7 +160,16 @@ export function syncArNumberToWarehouse({
       actor,
     },
     ...(wh.activities ?? []),
-  ].slice(0, 100)
+  ]
+  appendAuditEntry({
+    module: 'Warehouse',
+    entity: 'Quarantine',
+    recordId: targetQuarantineId || targetInwardId,
+    action: 'A.R. Number Synced',
+    actor,
+    summary: `Synced ${incomingAr} to ${targetQuarantineId || targetInwardId}.`,
+    timestamp,
+  })
 
   saveWarehouseState({
     ...wh,
@@ -316,17 +326,49 @@ export function syncQcOutcomeToWarehouse({
     }
   })
 
+  const syncSummary = `${qcRequestId || warehouseHandoverId || quarantineId} synced from QC module (${decidedBy || 'QC'}${outcomeStatus === 'QC Approved' ? `, released ${safeApprovedQty} ${targetLot.unit}` : ''}).`
   const updatedActivities = [
     {
       id: `wh-act-qc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp,
       category: 'QC Sync',
       action: `QC Update: ${outcomeStatus}`,
-      summary: `${qcRequestId || warehouseHandoverId || quarantineId} synced from QC module (${decidedBy || 'QC'}${outcomeStatus === 'QC Approved' ? `, released ${safeApprovedQty} ${targetLot.unit}` : ''}).`,
+      summary: syncSummary,
       actor: decidedBy || 'QC Module',
     },
     ...(wh.activities ?? []),
-  ].slice(0, 100)
+  ]
+  appendAuditEntry({
+    module: 'Warehouse',
+    entity: 'Quarantine',
+    recordId: quarantineId,
+    action: `QC Update: ${outcomeStatus}`,
+    actor: decidedBy || 'QC Module',
+    reason: rejectionReason || remarks || '',
+    summary: syncSummary,
+    changes: diffRecordChanges(
+      {
+        qcStatus: targetLot.qcStatus,
+        arNumber: targetLot.arNumber || '',
+        qcApprovedQty: Number(targetLot.qcApprovedQty || 0),
+        storageLocation: targetLot.storageLocation,
+        retestDate: targetLot.retestDate || '',
+      },
+      {
+        qcStatus: nextLotStatus,
+        arNumber: arCheck.value || targetLot.arNumber || '',
+        qcApprovedQty:
+          outcomeStatus === 'QC Approved'
+            ? safeApprovedQty
+            : ['QC Rejected', 'On Hold', 'Further Testing Required'].includes(outcomeStatus)
+            ? 0
+            : Number(targetLot.qcApprovedQty || 0),
+        storageLocation: nextLocation,
+        retestDate: retestDate || targetLot.retestDate || '',
+      }
+    ),
+    timestamp,
+  })
 
   saveWarehouseState({
     ...wh,

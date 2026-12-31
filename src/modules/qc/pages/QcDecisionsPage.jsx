@@ -22,7 +22,7 @@ import {
   TEST_STATUS,
 } from '../utils/constants'
 import { formatDateTime } from '../utils/formatters'
-import { getDueStatus } from '../utils/qcRules'
+import { evaluateQcApprovalIntegrity, getDueStatus, getSecondReviewStatus } from '../utils/qcRules'
 
 export function QcDecisionsPage() {
   const { can } = usePermission()
@@ -54,7 +54,7 @@ export function QcDecisionsPage() {
       key: 'id',
       header: 'A.R. Number',
       render: (row) => (
-        <div className="font-mono text-[16px] font-bold text-blue-800">
+        <div className="font-mono text-[13.5px] font-bold text-blue-800">
           {row.arNumber || 'Pending'}
         </div>
       ),
@@ -64,9 +64,9 @@ export function QcDecisionsPage() {
       header: 'Material',
       render: (row) => (
         <div>
-          <div className="text-[17px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[14px] font-bold text-slate-950">{row.materialName}</div>
           {row.batchNumber && (
-            <div className="font-mono text-[14.5px] text-slate-700">Batch {row.batchNumber}</div>
+            <div className="font-mono text-[12.5px] text-slate-700">Batch {row.batchNumber}</div>
           )}
         </div>
       ),
@@ -78,14 +78,19 @@ export function QcDecisionsPage() {
         const tests = testRecords.filter((t) => t.qcRequestId === row.id)
         const completed = tests.filter((t) => t.status === TEST_STATUS.COMPLETED).length
         const ready = tests.length > 0 && completed === tests.length
+        const reviewStatus = getSecondReviewStatus(row)
         return (
           <div className="space-y-1">
             <StatusBadge tone={ready ? 'success' : 'warning'}>
               {completed} / {tests.length} Done
             </StatusBadge>
-            <div className="text-[14px] text-slate-600">
+            <div className="text-[12px] text-slate-600">
               Retest: {row.retestAttempt ?? 0}/{MAX_RETESTS} •{' '}
-              {row.reviewedBy ? `Reviewed` : 'Review pending'}
+              {reviewStatus.isComplete
+                ? 'Reviewed'
+                : reviewStatus.hasInconsistency
+                ? 'Review inconsistent'
+                : 'Review pending'}
             </div>
           </div>
         )
@@ -114,10 +119,11 @@ export function QcDecisionsPage() {
         const tests = testRecords.filter((t) => t.qcRequestId === row.id)
         const ready =
           tests.length > 0 && tests.every((t) => t.status === TEST_STATUS.COMPLETED)
+        const reviewStatus = getSecondReviewStatus(row)
         if (!canDecide) return <StatusBadge tone="neutral">Read-Only</StatusBadge>
         return (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {ready && !row.reviewedBy && (
+            {ready && !reviewStatus.isComplete && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -129,7 +135,7 @@ export function QcDecisionsPage() {
             )}
             <Button
               size="sm"
-              variant={ready && row.reviewedBy ? 'primary' : 'secondary'}
+              variant={ready && reviewStatus.isComplete ? 'primary' : 'secondary'}
               onClick={() => setDecisionTarget(row)}
             >
               <FileCheck2 className="h-4.5 w-4.5" />
@@ -146,7 +152,7 @@ export function QcDecisionsPage() {
       key: 'id',
       header: 'A.R. Number',
       render: (row) => (
-        <div className="font-mono text-[16px] font-bold text-blue-800">
+        <div className="font-mono text-[13.5px] font-bold text-blue-800">
           {row.arNumber || '—'}
         </div>
       ),
@@ -156,9 +162,9 @@ export function QcDecisionsPage() {
       header: 'Material',
       render: (row) => (
         <div>
-          <div className="text-[17px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[14px] font-bold text-slate-950">{row.materialName}</div>
           {row.batchNumber && (
-            <div className="font-mono text-[14.5px] text-slate-700">Batch {row.batchNumber}</div>
+            <div className="font-mono text-[12.5px] text-slate-700">Batch {row.batchNumber}</div>
           )}
         </div>
       ),
@@ -166,26 +172,40 @@ export function QcDecisionsPage() {
     {
       key: 'decision',
       header: 'Outcome & Qty',
-      render: (row) => (
-        <div className="space-y-1">
-          <StatusBadge tone={DECISION_TONE[row.decision] ?? 'neutral'} dot>
-            {row.decision}
-          </StatusBadge>
-          {row.decision === DECISION_OUTCOMES.APPROVED && (
-            <div className="text-[14px] font-medium text-emerald-900">
-              Released: {row.releasedQty ?? 0} {row.releasedUnit || ''}
+      render: (row) => {
+        const req = testingRequests.find((r) => r.id === row.qcRequestId)
+        const reqTests = testRecords.filter((t) => t.qcRequestId === row.qcRequestId)
+        const integrity = evaluateQcApprovalIntegrity({
+          request: req,
+          decision: row,
+          tests: reqTests,
+        })
+        return (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusBadge tone={DECISION_TONE[row.decision] ?? 'neutral'} dot>
+                {row.decision}
+              </StatusBadge>
+              {integrity.hasWarning && (
+                <StatusBadge tone="warning">Integrity Warning</StatusBadge>
+              )}
             </div>
-          )}
-        </div>
-      ),
+            {row.decision === DECISION_OUTCOMES.APPROVED && (
+              <div className="text-[12px] font-medium text-emerald-900">
+                Released: {row.releasedQty ?? 0} {row.releasedUnit || ''}
+              </div>
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'by',
       header: 'Decision By & Date',
       render: (row) => (
-        <div className="text-[15.5px] text-slate-800">
+        <div className="text-[13px] text-slate-800">
           <div className="font-semibold">{row.decidedBy}</div>
-          <div className="tabular-nums text-[14.5px] text-slate-600">
+          <div className="tabular-nums text-[12.5px] text-slate-600">
             {formatDateTime(row.decisionDate)}
           </div>
         </div>
@@ -245,14 +265,14 @@ export function QcDecisionsPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Control (QC)"
         title="QC Decisions"
         subtitle="Record final QC testing outcomes. Decisions automatically sync to Warehouse Quarantine & Inventory."
       />
 
-      <div className="flex items-start gap-3 rounded-xl border border-amber-400 bg-amber-50 px-5 py-4 text-[16px] text-amber-950">
+      <div className="flex items-start gap-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-[13.5px] text-amber-950">
         <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" />
         <span>
           <strong>Rules Enforced:</strong> Decisions require all test records to be <strong>Completed</strong>. <strong>QC Approved</strong> updates Warehouse stock eligibility only — it is separate from final <strong>QA batch release</strong>. Rejected, On Hold, and Further Testing Required lots stay unavailable for issue.
@@ -313,7 +333,6 @@ export function QcDecisionsPage() {
                 { label: 'A.R. Number (Demo)', value: detailTarget.arNumber || '—' },
                 { label: 'Warehouse Handover', value: detailTarget.warehouseHandoverId },
                 { label: 'Sample Reference', value: detailTarget.sampleId },
-                { label: 'A.R. Number', value: detailTarget.arNumber || '—' },
                 { label: 'Batch Number', value: detailTarget.batchNumber || 'Pending Production' },
                 {
                   label: 'Released Quantity',
@@ -335,16 +354,16 @@ export function QcDecisionsPage() {
         extraContent={
           <div className="space-y-3">
             {detailTarget?.rejectionReason && (
-              <div className="rounded-xl border border-rose-300 bg-rose-50 px-5 py-4 text-[16px] text-rose-950">
-                <div className="text-[14px] font-bold tracking-wide text-rose-800 uppercase">
+              <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-[13.5px] text-rose-950">
+                <div className="text-[12px] font-bold tracking-wide text-rose-800 uppercase">
                   Rejection Reason
                 </div>
                 <p className="mt-1">{detailTarget.rejectionReason}</p>
               </div>
             )}
             {detailTarget?.causeTag && (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-[15.5px] text-amber-950">
-                <div className="text-[14px] font-bold tracking-wide text-amber-800 uppercase">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-950">
+                <div className="text-[12px] font-bold tracking-wide text-amber-800 uppercase">
                   Failure Root-Cause Tag ({detailTarget.causeTag.classification})
                 </div>
                 <p className="mt-1 font-semibold">{detailTarget.causeTag.category}</p>
@@ -355,20 +374,72 @@ export function QcDecisionsPage() {
             )}
             {(() => {
               const req = testingRequests.find((r) => r.id === detailTarget?.qcRequestId)
-              if (!req?.reviewHistory?.length) return null
+              const reqTests = testRecords.filter((t) => t.qcRequestId === detailTarget?.qcRequestId)
+              const integrity = evaluateQcApprovalIntegrity({
+                request: req,
+                decision: detailTarget,
+                tests: reqTests,
+              })
+              const reviewStatus = integrity.reviewStatus
               return (
-                <div className="rounded-xl border border-slate-300 bg-slate-50 px-5 py-4 text-[15px] text-slate-900">
-                  <div className="text-[14px] font-bold tracking-wide text-slate-700 uppercase">
-                    Second-Person Review History
+                <>
+                  {integrity.hasWarning && (
+                    <div className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-[12.5px] text-amber-950">
+                      <div className="text-[12px] font-bold tracking-wide text-amber-900 uppercase">
+                        Integrity Warning (Non-Destructive Notice)
+                      </div>
+                      <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                        {integrity.warnings.map((w, i) => (
+                          <li key={i}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div
+                    className={`rounded-xl border px-4 py-2.5 text-[12.5px] ${
+                      reviewStatus.isComplete
+                        ? 'border-slate-300 bg-slate-50 text-slate-900'
+                        : 'border-rose-300 bg-rose-50 text-rose-950'
+                    }`}
+                  >
+                    <div
+                      className={`text-[12px] font-bold tracking-wide uppercase ${
+                        reviewStatus.isComplete ? 'text-slate-700' : 'text-rose-800'
+                      }`}
+                    >
+                      Second-Person Review History
+                    </div>
+                    {reviewStatus.hasAnyReview ? (
+                      <>
+                        {reviewStatus.hasInconsistency && (
+                          <p className="mt-1.5 text-[12.5px] font-semibold text-rose-900">
+                            Inconsistency detected: {reviewStatus.issues.join(' ')}
+                          </p>
+                        )}
+                        {reviewStatus.reviewHistory.length > 0 ? (
+                          <ul className="mt-2 space-y-1.5">
+                            {reviewStatus.reviewHistory.map((h, i) => (
+                              <li key={`${h.reviewedAt || 'missing'}-${i}`}>
+                                <strong>{h.reviewedBy || 'Unknown reviewer'}</strong> •{' '}
+                                {h.reviewedAt ? formatDateTime(h.reviewedAt) : 'Missing timestamp'}
+                                {h.reviewRemark ? ` — ${h.reviewRemark}` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-1.5 text-[12.5px]">
+                            Top-level reviewer: <strong>{reviewStatus.reviewer || 'Not recorded'}</strong>{' '}
+                            (no review history entries stored).
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="mt-1.5 font-semibold">
+                        No second-person review recorded for this request.
+                      </p>
+                    )}
                   </div>
-                  <ul className="mt-2 space-y-1.5">
-                    {req.reviewHistory.map((h, i) => (
-                      <li key={`${h.reviewedAt}-${i}`}>
-                        <strong>{h.reviewedBy}</strong> • {formatDateTime(h.reviewedAt)} — {h.reviewRemark}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                </>
               )
             })()}
           </div>

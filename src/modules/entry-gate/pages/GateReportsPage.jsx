@@ -192,7 +192,7 @@ export function GateReportsPage() {
   }, [activeReport, visitors, vehicles, materials, gatePasses, nowMs])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Entry Gate"
         title="Reports"
@@ -227,7 +227,7 @@ export function GateReportsPage() {
             key={def.id}
             type="button"
             onClick={() => setActiveReport(def.id)}
-            className={`cursor-pointer rounded-xl border px-4 py-2.5 text-[16px] font-semibold transition-colors ${
+            className={`cursor-pointer rounded-xl border px-4 py-2.5 text-[13.5px] font-semibold transition-colors ${
               activeReport === def.id
                 ? 'border-blue-700 bg-blue-700 text-white shadow-2xs'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'

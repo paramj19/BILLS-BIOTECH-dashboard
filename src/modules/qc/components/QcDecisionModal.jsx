@@ -11,11 +11,13 @@ import {
   FAILURE_CAUSE_CATEGORIES,
   MAX_RETESTS,
 } from '../utils/constants'
+import { getSecondReviewStatus } from '../utils/qcRules'
 
 function QcDecisionFormContent({ request, tests, onClose, onSubmit }) {
   const retestAttempt = Number(request.retestAttempt || 0)
   const retestLimitReached = retestAttempt >= MAX_RETESTS
-  const isReviewed = Boolean(request.reviewedBy && request.reviewedAt)
+  const reviewStatus = getSecondReviewStatus(request)
+  const isReviewed = reviewStatus.isComplete
 
   const [decision, setDecision] = useState(
     retestLimitReached ? DECISION_OUTCOMES.REJECTED : DECISION_OUTCOMES.APPROVED
@@ -83,7 +85,7 @@ function QcDecisionFormContent({ request, tests, onClose, onSubmit }) {
       }
     >
       <form id="qc-decision-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[15px] text-blue-950">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[12.5px] text-blue-950">
           <strong>Separation Notice:</strong> QC approval updates Warehouse stock eligibility only — it is separate from final <strong>QA batch release</strong>.
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
             <span>Eligible Qty: {request.receivedQty} {request.unit}</span>
@@ -92,25 +94,33 @@ function QcDecisionFormContent({ request, tests, onClose, onSubmit }) {
         </div>
 
         {isReviewed ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-[15px] text-emerald-950">
+          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-[12.5px] text-emerald-950">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
             <span>
-              <strong>2nd Review Complete:</strong> Signed by {request.reviewedBy}
+              <strong>2nd Review Complete:</strong> Signed by {reviewStatus.reviewer}
             </span>
           </div>
         ) : (
           isApprovalBlockedByReview && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3.5 text-[15.5px] text-amber-950">
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3.5 text-[13px] text-amber-950">
               <AlertTriangle className="mt-0.5 h-5.5 w-5.5 shrink-0 text-amber-700" />
               <span>
-                <strong>2nd-Person Review Required:</strong> QC Approved is blocked until an independent reviewer signs off on this request.
+                {reviewStatus.hasInconsistency ? (
+                  <>
+                    <strong>2nd-Person Review Inconsistent:</strong> {reviewStatus.issues[0]}
+                  </>
+                ) : (
+                  <>
+                    <strong>2nd-Person Review Required:</strong> QC Approved is blocked until an independent reviewer signs off on this request.
+                  </>
+                )}
               </span>
             </div>
           )
         )}
 
         {blockedByTests && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3.5 text-[15.5px] text-amber-950">
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3.5 text-[13px] text-amber-950">
             <AlertTriangle className="mt-0.5 h-5.5 w-5.5 shrink-0 text-amber-700" />
             <span>
               {tests.length === 0
@@ -121,7 +131,7 @@ function QcDecisionFormContent({ request, tests, onClose, onSubmit }) {
         )}
 
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[15.5px] font-medium text-rose-800">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}
@@ -215,7 +225,7 @@ function QcDecisionFormContent({ request, tests, onClose, onSubmit }) {
             <button
               type="button"
               onClick={() => setShowCause((p) => !p)}
-              className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-[15.5px] font-semibold text-slate-800"
+              className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-[13px] font-semibold text-slate-800"
             >
               <span>
                 Failure Root-Cause Tag {decision === DECISION_OUTCOMES.REJECTED ? '(Included)' : '(Optional)'}

@@ -67,7 +67,7 @@ function SampleReceiptCheckForm({ sample, onClose, onSave }) {
     >
       <div className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[15.5px] font-medium text-rose-800">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}
@@ -79,12 +79,12 @@ function SampleReceiptCheckForm({ sample, onClose, onSave }) {
                 <button
                   type="button"
                   onClick={() => setChecks((p) => ({ ...p, [item.key]: !p[item.key] }))}
-                  className={`flex min-h-[50px] w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left ${
+                  className={`flex min-h-[40px] w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left ${
                     checked ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-slate-300 bg-white text-slate-800'
                   }`}
                 >
                   {checked ? <CheckSquare className="h-5.5 w-5.5 text-emerald-700" /> : <Square className="h-5.5 w-5.5 text-slate-400" />}
-                  <span className="text-[16px] font-semibold">{item.label}</span>
+                  <span className="text-[13.5px] font-semibold">{item.label}</span>
                 </button>
               </li>
             )
@@ -134,7 +134,7 @@ export function SamplingManagementPage() {
       key: 'id',
       header: 'A.R. Number',
       render: (row) => (
-        <div className="font-mono text-[16px] font-bold text-blue-800">
+        <div className="font-mono text-[13.5px] font-bold text-blue-800">
           {row.arNumber || '—'}
         </div>
       ),
@@ -144,8 +144,8 @@ export function SamplingManagementPage() {
       header: 'Material & Supplier',
       render: (row) => (
         <div>
-          <div className="text-[17px] font-bold text-slate-950">{row.materialName}</div>
-          <div className="text-[15.5px] text-slate-700">
+          <div className="text-[14px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[13px] text-slate-700">
             {row.supplierName}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -156,10 +156,10 @@ export function SamplingManagementPage() {
       header: 'Qty & Location',
       render: (row) => (
         <div>
-          <div className="tabular-nums text-[16.5px] font-bold text-slate-950">
+          <div className="tabular-nums text-[13.5px] font-bold text-slate-950">
             {row.sampleQty} {row.unit}
           </div>
-          <div className="text-[15px] text-slate-700">{row.samplingLocation}</div>
+          <div className="text-[12.5px] text-slate-700">{row.samplingLocation}</div>
         </div>
       ),
     },
@@ -248,7 +248,7 @@ export function SamplingManagementPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Control (QC)"
         title="Sampling Management"
@@ -256,22 +256,22 @@ export function SamplingManagementPage() {
       />
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search sample ref, SID, material, batch..."
-              className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-12 text-[17.5px] text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[14px] text-slate-950 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[17px] text-slate-900 focus:border-blue-700 focus:outline-none"
+            className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[14px] text-slate-900 focus:border-blue-700 focus:outline-none"
             aria-label="Filter sampling status"
           >
             <option value="All">All Statuses</option>
@@ -320,10 +320,10 @@ export function SamplingManagementPage() {
         extraContent={
           detailTarget?.history?.length > 0 && (
             <div className="rounded-xl border border-slate-300 bg-slate-50 p-4">
-              <div className="mb-2.5 text-[14.5px] font-bold tracking-wide text-slate-700 uppercase">
+              <div className="mb-2.5 text-[12.5px] font-bold tracking-wide text-slate-700 uppercase">
                 Status History
               </div>
-              <ul className="space-y-2 text-[15.5px]">
+              <ul className="space-y-2 text-[13px]">
                 {detailTarget.history.map((h, i) => (
                   <li key={`${h.status}-${i}`} className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge tone={SAMPLING_STATUS_TONE[h.status] ?? 'neutral'}>

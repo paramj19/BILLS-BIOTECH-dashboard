@@ -32,7 +32,20 @@ export function evaluateReleaseEligibility({ qcRecord, coaReview }) {
     reasons.push('QC decision must be QC Approved.')
   }
 
-  if (!qcRecord.qcSecondReviewer || !qcRecord.qcSecondReviewedAt) {
+  if (qcRecord.qcIntegrityWarning?.hasWarning) {
+    reasons.push(...qcRecord.qcIntegrityWarning.warnings)
+  }
+
+  const reviewStatus = qcRecord.qcSecondReviewStatus
+  if (reviewStatus) {
+    if (!reviewStatus.isComplete) {
+      reasons.push(
+        reviewStatus.hasInconsistency
+          ? `QC second-person review is inconsistent: ${reviewStatus.issues[0]}`
+          : 'Independent QC second-person review is not complete.'
+      )
+    }
+  } else if (!qcRecord.qcSecondReviewer || !qcRecord.qcSecondReviewedAt) {
     reasons.push('Independent QC second-person review is not complete.')
   }
 
@@ -44,6 +57,79 @@ export function evaluateReleaseEligibility({ qcRecord, coaReview }) {
 }
 
 /**
+ * Returns every applicable blocking reason preventing QA COA authorisation.
+ * Never short-circuits on the first failure so UI and validation report all issues together.
+ */
+export function getCoaAuthorisationBlockers(qcRecord, existingReview = null) {
+  if (!qcRecord) return ['QC COA record not found.']
+
+  const blockers = []
+  const pushUnique = (msg) => {
+    const clean = String(msg || '').trim()
+    if (!clean) return
+    if (!blockers.some((b) => norm(b) === norm(clean))) {
+      blockers.push(clean)
+    }
+  }
+
+  const currentQaStatus = existingReview?.status ?? qcRecord.qaStatus
+  if (currentQaStatus === COA_QA_STATUS.AUTHORISED) {
+    pushUnique('This COA is already authorised by QA.')
+  }
+
+  if (qcRecord.qcDecision !== 'QC Approved') {
+    pushUnique(`QC decision is "${qcRecord.qcDecision}" — cannot be authorised by QA.`)
+  }
+
+  const tests = qcRecord.tests ?? []
+  const incompleteCount = tests.filter((t) => t.status !== 'Completed').length
+  if (tests.length === 0) {
+    pushUnique('No QC test records attached.')
+  } else if (incompleteCount > 0) {
+    pushUnique(`Incomplete QC testing: ${incompleteCount} test record(s) not marked Completed.`)
+  }
+
+  const reviewStatus = qcRecord.qcSecondReviewStatus
+  let coveredMissingReview = false
+  if (reviewStatus) {
+    if (!reviewStatus.isComplete) {
+      if (!reviewStatus.hasAnyReview) {
+        pushUnique('Independent QC second-person review is not recorded.')
+        coveredMissingReview = true
+      } else if (reviewStatus.hasInconsistency && Array.isArray(reviewStatus.issues)) {
+        for (const issue of reviewStatus.issues) {
+          pushUnique(issue)
+        }
+      } else {
+        pushUnique('Independent QC second-person review is incomplete.')
+        coveredMissingReview = true
+      }
+    }
+  } else if (!qcRecord.qcSecondReviewer || !qcRecord.qcSecondReviewedAt) {
+    pushUnique('Independent QC second-person review is not recorded.')
+    coveredMissingReview = true
+  }
+
+  if (qcRecord.qcIntegrityWarning?.hasWarning && Array.isArray(qcRecord.qcIntegrityWarning.warnings)) {
+    for (const warning of qcRecord.qcIntegrityWarning.warnings) {
+      const lower = String(warning || '').toLowerCase()
+      if (coveredMissingReview && lower.includes('no recorded independent second-person review')) {
+        continue
+      }
+      if (incompleteCount > 0 && lower.includes('not marked completed')) {
+        continue
+      }
+      if (tests.length === 0 && lower.includes('no linked test records')) {
+        continue
+      }
+      pushUnique(warning)
+    }
+  }
+
+  return blockers
+}
+
+/**
  * Validates QA COA Authorisation / Rejection.
  */
 export function validateQaCoaDecision({
@@ -51,6 +137,7 @@ export function validateQaCoaDecision({
   decisionStatus,
   reviewerName,
   remarks = '',
+  existingReview = null,
 }) {
   if (!qcRecord) {
     return { ok: false, error: 'QC COA record not found.' }
@@ -58,6 +145,17 @@ export function validateQaCoaDecision({
   const reviewer = String(reviewerName || '').trim()
   if (!reviewer) {
     return { ok: false, error: 'Reviewer identity is required.' }
+  }
+
+  // Finalisation lock: once a COA is Authorised, neither re-authorisation nor rejection is permitted.
+  const currentQaStatus = existingReview?.status ?? qcRecord.qaStatus
+  if (currentQaStatus === COA_QA_STATUS.AUTHORISED) {
+    const reason = 'This COA is already authorised by QA and cannot be modified or re-authorised.'
+    return {
+      ok: false,
+      blockers: [reason],
+      error: reason,
+    }
   }
 
   // Rejecting always requires remarks.
@@ -72,10 +170,12 @@ export function validateQaCoaDecision({
     return { ok: false, error: 'Select Authorised or Rejected.' }
   }
 
-  // Enforce separation from QC analyst & QC decision maker.
+  // Enforce separation from QC analyst, reviewers & QC decision maker.
   const qcPeople = [
     qcRecord.qcDecidedBy,
     qcRecord.qcSecondReviewer,
+    qcRecord.qcSecondReviewDisplay,
+    ...(qcRecord.qcReviewHistory ?? []).map((h) => h?.reviewedBy),
     ...(qcRecord.tests ?? []).map((t) => t.analyst),
   ]
     .filter(Boolean)
@@ -88,21 +188,16 @@ export function validateQaCoaDecision({
     }
   }
 
-  const tests = qcRecord.tests ?? []
-  if (tests.length === 0 || tests.some((t) => t.status !== 'Completed')) {
-    return { ok: false, error: 'Cannot authorise COA while QC testing is incomplete.' }
-  }
-  if (qcRecord.qcDecision !== 'QC Approved') {
+  const blockers = getCoaAuthorisationBlockers(qcRecord, existingReview)
+  if (blockers.length > 0) {
     return {
       ok: false,
-      error: `Cannot authorise COA when QC decision is "${qcRecord.qcDecision}".`,
+      blockers,
+      error: `Cannot authorise COA: ${blockers.join(' ')}`,
     }
   }
-  if (!qcRecord.qcSecondReviewer || !qcRecord.qcSecondReviewedAt) {
-    return { ok: false, error: 'QC second-person review must be completed before QA authorisation.' }
-  }
 
-  return { ok: true }
+  return { ok: true, blockers: [] }
 }
 
 /**
@@ -114,10 +209,20 @@ export function validateQualityReleaseDecision({
   status,
   reviewerName,
   remarks = '',
+  existingRelease = null,
 }) {
   const reviewer = String(reviewerName || '').trim()
   if (!reviewer) {
     return { ok: false, error: 'Reviewer identity is required.' }
+  }
+
+  // Finalisation lock: once a record is Released, no further Release, Hold, or Reject changes are allowed.
+  const currentReleaseStatus = existingRelease?.status ?? qcRecord?.releaseStatus
+  if (currentReleaseStatus === RELEASE_STATUS.RELEASED) {
+    return {
+      ok: false,
+      error: 'This record is already Released by QA and is permanently locked from further Release, Hold, or Reject changes.',
+    }
   }
 
   if (status === RELEASE_STATUS.REJECTED || status === RELEASE_STATUS.HELD) {
@@ -137,6 +242,8 @@ export function validateQualityReleaseDecision({
   const qcPeople = [
     qcRecord?.qcDecidedBy,
     qcRecord?.qcSecondReviewer,
+    qcRecord?.qcSecondReviewDisplay,
+    ...(qcRecord?.qcReviewHistory ?? []).map((h) => h?.reviewedBy),
     ...(qcRecord?.tests ?? []).map((t) => t.analyst),
   ]
     .filter(Boolean)

@@ -39,13 +39,13 @@ export function ToastContainer() {
         return (
           <div
             key={toast.id}
-            className={`flex items-start gap-3 rounded-xl border-2 p-4 shadow-xl ${style.container}`}
+            className={`flex items-start gap-2.5 rounded-lg border p-3 shadow-lg ${style.container}`}
           >
-            <Icon className={`mt-0.5 h-5.5 w-5.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
+            <Icon className={`mt-0.5 h-4.5 w-4.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-[16px] font-bold">{toast.title}</div>
+              <div className="text-[13.5px] font-bold">{toast.title}</div>
               {toast.message && (
-                <div className="mt-1 text-[15px] leading-snug text-slate-800">
+                <div className="mt-0.5 text-[12.5px] leading-snug text-slate-800">
                   {toast.message}
                 </div>
               )}
@@ -53,10 +53,10 @@ export function ToastContainer() {
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-600 hover:bg-slate-200 hover:text-slate-950"
+              className="shrink-0 cursor-pointer rounded-md p-0.5 text-slate-600 hover:bg-slate-200 hover:text-slate-950"
               aria-label="Dismiss notification"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         )

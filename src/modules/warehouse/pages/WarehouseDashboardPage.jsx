@@ -89,7 +89,7 @@ export function WarehouseDashboardPage() {
   ).length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse Management"
         badges={<StatusBadge tone="info" dot>Active Module</StatusBadge>}
@@ -111,12 +111,12 @@ export function WarehouseDashboardPage() {
           <button
             type="button"
             onClick={() => navigate('/warehouse/inward')}
-            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-blue-700 bg-blue-700 px-5 py-4 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
+            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-blue-700 bg-blue-700 px-4 py-2.5 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
           >
             <ArrowDownToLine className="h-6 w-6 shrink-0" />
             <div className="min-w-0">
-              <div className="text-[17px] font-bold">Material Inward</div>
-              <div className="text-[15.5px] text-blue-100">
+              <div className="text-[14px] font-bold">Material Inward</div>
+              <div className="text-[13px] text-blue-100">
                 {pendingGateArrivals.length} from Entry Gate
               </div>
             </div>
@@ -127,12 +127,12 @@ export function WarehouseDashboardPage() {
           <button
             type="button"
             onClick={() => navigate('/warehouse/quarantine')}
-            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-slate-200 bg-white px-5 py-4 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
+            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
           >
             <ShieldAlert className="h-6 w-6 shrink-0 text-amber-600" />
             <div className="min-w-0">
-              <div className="text-[17px] font-bold">Quarantine</div>
-              <div className="text-[15.5px] text-slate-600">{inQuarantineCount} lots waiting</div>
+              <div className="text-[14px] font-bold">Quarantine</div>
+              <div className="text-[13px] text-slate-600">{inQuarantineCount} lots waiting</div>
             </div>
           </button>
         )}
@@ -141,12 +141,12 @@ export function WarehouseDashboardPage() {
           <button
             type="button"
             onClick={() => navigate('/warehouse/qc-handover')}
-            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-slate-200 bg-white px-5 py-4 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
+            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
           >
             <FlaskConical className="h-6 w-6 shrink-0 text-blue-700" />
             <div className="min-w-0">
-              <div className="text-[17px] font-bold">QC Handover</div>
-              <div className="text-[15.5px] text-slate-600">{awaitingQcCount} lots with QC</div>
+              <div className="text-[14px] font-bold">QC Handover</div>
+              <div className="text-[13px] text-slate-600">{awaitingQcCount} lots with QC</div>
             </div>
           </button>
         )}
@@ -155,12 +155,12 @@ export function WarehouseDashboardPage() {
           <button
             type="button"
             onClick={() => navigate('/warehouse/issues')}
-            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-slate-200 bg-white px-5 py-4 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
+            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left text-slate-900 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50/40"
           >
             <PackageMinus className="h-6 w-6 shrink-0 text-emerald-700" />
             <div className="min-w-0">
-              <div className="text-[17px] font-bold">Issue Material</div>
-              <div className="text-[15.5px] text-slate-600">{availableApprovedLots} approved lots</div>
+              <div className="text-[14px] font-bold">Issue Material</div>
+              <div className="text-[13px] text-slate-600">{availableApprovedLots} approved lots</div>
             </div>
           </button>
         )}
@@ -203,7 +203,7 @@ export function WarehouseDashboardPage() {
       </section>
 
       {/* Live Gate Queue & Recent Activity */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader
             title="New Arrivals from Entry Gate"
@@ -218,23 +218,23 @@ export function WarehouseDashboardPage() {
           />
           <CardContent className="p-0">
             {pendingGateArrivals.length === 0 ? (
-              <p className="px-6 py-8 text-center text-[15.5px] text-slate-600">
+              <p className="px-6 py-8 text-center text-[13px] text-slate-600">
                 All incoming gate deliveries have already been taken into Warehouse Inward.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {pendingGateArrivals.map((entry) => (
-                  <li key={entry.gateEntryId} className="px-6 py-4">
+                  <li key={entry.gateEntryId} className="px-4 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[16px] font-bold text-slate-900">
+                      <span className="text-[13.5px] font-bold text-slate-900">
                         {entry.materialDescription}
                       </span>
                       <StatusBadge tone="warning" dot>Pending Inward</StatusBadge>
                     </div>
-                    <p className="mt-1 text-[16px] text-slate-600">
+                    <p className="mt-1 text-[13.5px] text-slate-600">
                       {entry.supplierName} • PO: <span className="font-mono font-semibold">{entry.poNumber}</span> • {entry.packageCount}
                     </p>
-                    <p className="mt-0.5 text-[15.5px] text-slate-600">
+                    <p className="mt-0.5 text-[13px] text-slate-600">
                       Gate Ref: <span className="font-mono">{entry.gateEntryId}</span> • Vehicle {entry.vehicleNumber}
                     </p>
                   </li>
@@ -252,17 +252,17 @@ export function WarehouseDashboardPage() {
           <CardContent className="p-0">
             <ul className="divide-y divide-slate-100">
               {activities.slice(0, 6).map((act) => (
-                <li key={act.id} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
+                <li key={act.id} className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge tone="neutral">{act.category}</StatusBadge>
-                      <span className="text-[15.5px] font-bold text-slate-900">
+                      <span className="text-[13px] font-bold text-slate-900">
                         {act.action}
                       </span>
                     </div>
-                    <p className="mt-1 text-[16px] text-slate-600">{act.summary}</p>
+                    <p className="mt-1 text-[13.5px] text-slate-600">{act.summary}</p>
                   </div>
-                  <div className="shrink-0 text-[15.5px] text-slate-600 sm:text-right">
+                  <div className="shrink-0 text-[13px] text-slate-600 sm:text-right">
                     <div className="tabular-nums font-medium">{formatDateTime(act.timestamp)}</div>
                     <div>{act.actor}</div>
                   </div>

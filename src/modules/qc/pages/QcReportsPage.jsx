@@ -200,9 +200,39 @@ export function QcReportsPage() {
     }
   }, [activeTab, testingRequests, samples, testRecords, decisions])
 
-  const statusOptions = useMemo(() => ['All', ...new Set(baseReport.rows.map(baseReport.getStatus))], [baseReport])
-  const materialOptions = useMemo(() => ['All', ...new Set(baseReport.rows.map((r) => r.materialName).filter(Boolean))], [baseReport])
-  const batchOptions = useMemo(() => ['All', ...new Set(baseReport.rows.map((r) => r.batchNumber).filter(Boolean))], [baseReport])
+  const statusOptions = useMemo(
+    () => [
+      'All',
+      ...new Set(
+        baseReport.rows
+          .map((r) => String(baseReport.getStatus(r) || '').trim())
+          .filter((v) => v && v !== 'All')
+      ),
+    ],
+    [baseReport]
+  )
+  const materialOptions = useMemo(
+    () => [
+      'All',
+      ...new Set(
+        baseReport.rows
+          .map((r) => String(r.materialName || '').trim())
+          .filter((v) => v && v !== 'All')
+      ),
+    ],
+    [baseReport]
+  )
+  const batchOptions = useMemo(
+    () => [
+      'All',
+      ...new Set(
+        baseReport.rows
+          .map((r) => String(r.batchNumber || '').trim())
+          .filter((v) => v && v !== 'All')
+      ),
+    ],
+    [baseReport]
+  )
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -228,7 +258,7 @@ export function QcReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Control (QC)"
         title="QC Reports"
@@ -257,7 +287,7 @@ export function QcReportsPage() {
             key={tab.id}
             type="button"
             onClick={() => handleTabChange(tab.id)}
-            className={`min-h-[44px] cursor-pointer rounded-xl border px-4 py-2 text-[15.5px] font-semibold transition-colors ${
+            className={`min-h-[36px] cursor-pointer rounded-xl border px-4 py-2 text-[13px] font-semibold transition-colors ${
               activeTab === tab.id
                 ? 'border-blue-700 bg-blue-700 text-white'
                 : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
@@ -274,22 +304,22 @@ export function QcReportsPage() {
           subtitle={`${filteredRows.length} of ${baseReport.rows.length} records`}
         />
 
-        <div className="no-print grid grid-cols-1 gap-3 border-b border-slate-200 p-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="no-print grid grid-cols-1 gap-3 border-b border-slate-200 p-4 md:grid-cols-2 xl:grid-cols-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search records..."
-              className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-12 text-[17.5px] text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[14px] text-slate-950 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[17px] text-slate-900"
+            className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[14px] text-slate-900"
             aria-label="Filter status"
           >
             {statusOptions.map((st) => (
@@ -300,7 +330,7 @@ export function QcReportsPage() {
           <select
             value={materialFilter}
             onChange={(e) => setMaterialFilter(e.target.value)}
-            className="min-h-[52px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[17px] text-slate-900"
+            className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[14px] text-slate-900"
             aria-label="Filter material"
           >
             {materialOptions.map((m) => (
@@ -311,7 +341,7 @@ export function QcReportsPage() {
           <select
             value={batchFilter}
             onChange={(e) => setBatchFilter(e.target.value)}
-            className="min-h-[52px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[17px] text-slate-900"
+            className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[14px] text-slate-900"
             aria-label="Filter batch"
           >
             {batchOptions.map((b) => (
@@ -324,14 +354,14 @@ export function QcReportsPage() {
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="min-h-[52px] min-w-[140px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[16px] text-slate-900"
+              className="min-h-[40px] min-w-[140px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[13.5px] text-slate-900"
               aria-label="From date"
             />
             <input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="min-h-[52px] min-w-[140px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[16px] text-slate-900"
+              className="min-h-[40px] min-w-[140px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[13.5px] text-slate-900"
               aria-label="To date"
             />
             {(search || statusFilter !== 'All' || materialFilter !== 'All' || batchFilter !== 'All' || dateFrom || dateTo) && (

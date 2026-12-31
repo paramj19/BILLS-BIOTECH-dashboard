@@ -1,3 +1,4 @@
+import { appendAuditEntry, diffRecordChanges } from '../../../core/audit/auditLogService'
 import { loadEntryGateState, saveEntryGateState } from './entryGateStorage'
 import { MATERIAL_DIRECTIONS, MATERIAL_STATUS, QA_STATUS } from '../utils/constants'
 import { nowIso } from '../utils/formatters'
@@ -28,6 +29,7 @@ export function getOutgoingFinishedGoodsDispatches() {
       qaVerifiedAt: m.qaVerifiedAt || null,
       qaRejectionReason: m.qaRejectionReason || '',
       gateStatus: m.status,
+      isDispatched: m.status === MATERIAL_STATUS.DISPATCHED,
     }))
 }
 
@@ -50,23 +52,34 @@ export function applyQaDispatchDecision({
   if (!target) {
     return { ok: false, error: 'Outgoing dispatch record not found in Entry Gate.' }
   }
+  if (target.status === MATERIAL_STATUS.DISPATCHED) {
+    return {
+      ok: false,
+      error: 'Cannot change QA decision after the finished goods have exited Entry Gate (Cleared & Dispatched).',
+    }
+  }
 
   const timestamp = nowIso()
+  const nextStatus = approved
+    ? MATERIAL_STATUS.READY_FOR_DISPATCH
+    : MATERIAL_STATUS.QA_REJECTED
+  const nextQaStatus = approved ? QA_STATUS.APPROVED : QA_STATUS.REJECTED
+  const updatedRecord = {
+    ...target,
+    qaStatus: nextQaStatus,
+    qaVerifiedBy: reviewer.trim(),
+    qaVerifiedAt: timestamp,
+    qaRejectionReason: approved ? '' : cleanRemarks,
+    status: nextStatus,
+    updatedAt: timestamp,
+  }
   const updatedMaterials = (eg.materials ?? []).map((m) =>
-    m.id === materialId
-      ? {
-          ...m,
-          qaStatus: approved ? QA_STATUS.APPROVED : QA_STATUS.REJECTED,
-          qaVerifiedBy: reviewer.trim(),
-          qaVerifiedAt: timestamp,
-          qaRejectionReason: approved ? '' : cleanRemarks,
-          status: approved
-            ? MATERIAL_STATUS.READY_FOR_DISPATCH
-            : MATERIAL_STATUS.QA_REJECTED,
-          updatedAt: timestamp,
-        }
-      : m
+    m.id === materialId ? updatedRecord : m
   )
+
+  const summary = approved
+    ? `${target.dispatchRef} cleared by QA (${reviewer.trim()}).`
+    : `${target.dispatchRef} held by QA (${reviewer.trim()}): ${cleanRemarks}`
 
   const updatedActivities = [
     {
@@ -74,13 +87,23 @@ export function applyQaDispatchDecision({
       timestamp,
       category: 'Material',
       action: approved ? 'QA Approved Dispatch' : 'QA Held Dispatch',
-      summary: approved
-        ? `${target.dispatchRef} cleared by QA (${reviewer.trim()}).`
-        : `${target.dispatchRef} held by QA (${reviewer.trim()}): ${cleanRemarks}`,
+      summary,
       actor: reviewer.trim(),
     },
     ...(eg.activities ?? []),
-  ].slice(0, 100)
+  ]
+
+  appendAuditEntry({
+    module: 'Entry Gate',
+    entity: 'Dispatch',
+    recordId: materialId,
+    action: approved ? 'QA Approved Dispatch' : 'QA Held Dispatch',
+    actor: reviewer.trim(),
+    reason: approved ? '' : cleanRemarks,
+    summary,
+    changes: diffRecordChanges(target, updatedRecord, ['qaStatus', 'status', 'qaVerifiedBy', 'qaRejectionReason']),
+    timestamp,
+  })
 
   saveEntryGateState({
     ...eg,

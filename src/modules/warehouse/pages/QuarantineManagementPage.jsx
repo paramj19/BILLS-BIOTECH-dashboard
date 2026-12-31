@@ -6,6 +6,8 @@ import { Card } from '../../../components/common/Card'
 import { DataTable } from '../../../components/common/DataTable'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatusBadge } from '../../../components/common/StatusBadge'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { WAREHOUSE_PERMISSIONS } from '../permissions'
 import { ContainerLabelModal } from '../components/ContainerLabelModal'
 import { QuarantineEditModal } from '../components/QuarantineEditModal'
 import { WarehouseDetailModal } from '../components/WarehouseDetailModal'
@@ -15,6 +17,9 @@ import { formatDateTime } from '../utils/formatters'
 
 export function QuarantineManagementPage() {
   const navigate = useNavigate()
+  const { can } = usePermission()
+  const canQuarantine = can(WAREHOUSE_PERMISSIONS.MANAGE_QUARANTINE)
+  const canHandover = can(WAREHOUSE_PERMISSIONS.QC_HANDOVER)
   const {
     quarantineRecords,
     qcHandovers,
@@ -66,8 +71,8 @@ export function QuarantineManagementPage() {
       header: 'Material & A.R. No.',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.materialName}</div>
-          <div className="font-mono text-[15px] text-blue-800">
+          <div className="text-[13px] font-bold text-slate-900">{row.materialName}</div>
+          <div className="font-mono text-[12.5px] text-blue-800">
             A.R.: {row.arNumber || 'Pending'}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -78,8 +83,8 @@ export function QuarantineManagementPage() {
       header: 'Supplier & PO',
       render: (row) => (
         <div>
-          <div className="text-[15px] font-medium text-slate-900">{row.supplierName}</div>
-          <div className="font-mono text-[14.5px] text-slate-600">{row.poNumber}</div>
+          <div className="text-[12.5px] font-medium text-slate-900">{row.supplierName}</div>
+          <div className="font-mono text-[12.5px] text-slate-600">{row.poNumber}</div>
         </div>
       ),
     },
@@ -88,10 +93,10 @@ export function QuarantineManagementPage() {
       header: 'Qty & Location',
       render: (row) => (
         <div>
-          <div className="tabular-nums text-[15.5px] font-bold text-slate-900">
+          <div className="tabular-nums text-[13px] font-bold text-slate-900">
             {row.receivedQty} {row.unit}
           </div>
-          <div className="text-[15.5px] text-slate-600">{row.storageLocation}</div>
+          <div className="text-[13px] text-slate-600">{row.storageLocation}</div>
         </div>
       ),
     },
@@ -109,13 +114,14 @@ export function QuarantineManagementPage() {
       header: 'Actions',
       align: 'right',
       render: (row) => {
-        const canHandover =
+        const canSend =
+          canHandover &&
           row.qcStatus === QUARANTINE_STATUS.QUARANTINED &&
           !qcHandovers.some((h) => h.quarantineId === row.id)
 
         return (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {canHandover && (
+            {canSend && (
               <Button variant="primary" size="sm" onClick={() => handleSendToQc(row)}>
                 <FlaskConical className="h-4.5 w-4.5" />
                 Send to QC
@@ -125,9 +131,11 @@ export function QuarantineManagementPage() {
               <Printer className="h-4.5 w-4.5 text-blue-700" />
               Labels
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => setEditTarget(row)}>
-              Update
-            </Button>
+            {canQuarantine && (
+              <Button variant="secondary" size="sm" onClick={() => setEditTarget(row)}>
+                Update
+              </Button>
+            )}
             <Button variant="secondary" size="sm" onClick={() => setDetailTarget(row)}>
               Details
             </Button>
@@ -138,7 +146,7 @@ export function QuarantineManagementPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse"
         title="Quarantine Management"
@@ -148,20 +156,20 @@ export function QuarantineManagementPage() {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search material, code, batch, GRN, A.R. no., supplier..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[16px] text-slate-800 focus:border-blue-600 focus:outline-none"
+            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[13.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
             aria-label="Filter quarantine QC status"
           >
             <option value="All">All QC Statuses</option>

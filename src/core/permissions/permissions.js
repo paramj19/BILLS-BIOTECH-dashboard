@@ -7,7 +7,7 @@ import {
   WAREHOUSE_PERMISSIONS,
   WAREHOUSE_PERMISSION_LIST,
 } from '../../modules/warehouse/permissions'
-import { QC_PERMISSION_LIST } from '../../modules/qc/permissions'
+import { QC_PERMISSIONS, QC_PERMISSION_LIST } from '../../modules/qc/permissions'
 import {
   QA_PERMISSIONS,
   QA_PERMISSION_LIST,
@@ -64,10 +64,17 @@ export const ROLE_PERMISSIONS = {
     CORE_PERMISSIONS.NOTIFICATIONS_VIEW,
     CORE_PERMISSIONS.MATERIALS_VIEW,
     CORE_PERMISSIONS.MATERIALS_MANAGE,
-    ...ENTRY_GATE_PERMISSION_LIST,
-    ...WAREHOUSE_PERMISSION_LIST.filter((p) => p !== WAREHOUSE_PERMISSIONS.SIMULATE_QC),
-    ...QC_PERMISSION_LIST,
-    // Administrative oversight of QA WITHOUT bypassing independent QA approval controls
+    // Administrative oversight ONLY (view, export, demo reset) — no operational
+    // Entry Gate / Warehouse / QC mutations and no bypassing independent QA approvals.
+    ENTRY_GATE_PERMISSIONS.VIEW,
+    ENTRY_GATE_PERMISSIONS.EXPORT,
+    ENTRY_GATE_PERMISSIONS.RESET_DEMO,
+    WAREHOUSE_PERMISSIONS.VIEW,
+    WAREHOUSE_PERMISSIONS.EXPORT,
+    WAREHOUSE_PERMISSIONS.RESET_DEMO,
+    QC_PERMISSIONS.VIEW,
+    QC_PERMISSIONS.EXPORT,
+    QC_PERMISSIONS.RESET_DEMO,
     QA_PERMISSIONS.VIEW,
     QA_PERMISSIONS.EXPORT,
     QA_PERMISSIONS.RESET_DEMO,

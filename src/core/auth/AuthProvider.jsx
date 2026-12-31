@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { appendAuditEntry } from '../audit/auditLogService'
 import { readStorage, writeStorage } from '../storage/storageService'
 import { AuthContext } from './AuthContext'
 import { getRoleById } from './roles'
@@ -28,28 +29,65 @@ export function AuthProvider({ children }) {
   const loginAsRole = useCallback((roleId, options = {}) => {
     const role = getRoleById(roleId)
     if (!role) return false
+    const timestamp = new Date().toISOString()
     setSession({
       roleId: role.id,
       displayEmail: options.email?.trim() || role.demoUser.email,
-      signedInAt: new Date().toISOString(),
+      signedInAt: timestamp,
+    })
+    // Do NOT log credentials, passwords, or email addresses.
+    appendAuditEntry({
+      module: 'Core',
+      entity: 'Session',
+      recordId: role.id,
+      action: 'Sign In',
+      actor: role.demoUser.name,
+      summary: `Signed in as ${role.label} (${role.id}).`,
+      timestamp,
     })
     return true
   }, [])
 
-  const switchRole = useCallback((roleId) => {
-    const role = getRoleById(roleId)
-    if (!role) return false
-    setSession({
-      roleId: role.id,
-      displayEmail: role.demoUser.email,
-      signedInAt: new Date().toISOString(),
-    })
-    return true
-  }, [])
+  const switchRole = useCallback(
+    (roleId) => {
+      const role = getRoleById(roleId)
+      if (!role) return false
+      const prevRoleId = session?.roleId || ''
+      const timestamp = new Date().toISOString()
+      setSession({
+        roleId: role.id,
+        displayEmail: role.demoUser.email,
+        signedInAt: timestamp,
+      })
+      appendAuditEntry({
+        module: 'Core',
+        entity: 'Session',
+        recordId: role.id,
+        action: 'Role Switched',
+        actor: role.demoUser.name,
+        summary: `Switched demo role from ${prevRoleId || 'none'} to ${role.label}.`,
+        changes: [{ field: 'roleId', before: prevRoleId, after: role.id }],
+        timestamp,
+      })
+      return true
+    },
+    [session]
+  )
 
   const logout = useCallback(() => {
+    const prevRole = session ? getRoleById(session.roleId) : null
     setSession(null)
-  }, [])
+    if (prevRole) {
+      appendAuditEntry({
+        module: 'Core',
+        entity: 'Session',
+        recordId: prevRole.id,
+        action: 'Sign Out',
+        actor: prevRole.demoUser.name,
+        summary: `Signed out from ${prevRole.label} (${prevRole.id}).`,
+      })
+    }
+  }, [session])
 
   const value = useMemo(() => {
     const activeRole = session ? getRoleById(session.roleId) : null

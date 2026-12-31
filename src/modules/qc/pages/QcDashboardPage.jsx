@@ -82,7 +82,7 @@ export function QcDashboardPage() {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Control Laboratory"
         badges={<StatusBadge tone="info" dot>Active Module</StatusBadge>}
@@ -103,12 +103,12 @@ export function QcDashboardPage() {
         <button
           type="button"
           onClick={() => navigate('/qc/requests')}
-          className="flex min-h-[84px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-blue-700 bg-blue-700 px-5 py-4 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
+          className="flex min-h-[68px] cursor-pointer items-center gap-4 rounded-xl border-2 border-blue-700 bg-blue-700 px-4 py-2.5 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
         >
           <ClipboardList className="h-7 w-7 shrink-0" />
           <div>
-            <div className="text-[18px] font-bold">Testing Requests</div>
-            <div className="text-[15px] text-blue-100">
+            <div className="text-[14.5px] font-bold">Testing Requests</div>
+            <div className="text-[12.5px] text-blue-100">
               {incomingWarehouseRequests.length} incoming from Warehouse
             </div>
           </div>
@@ -117,36 +117,36 @@ export function QcDashboardPage() {
         <button
           type="button"
           onClick={() => navigate('/qc/sampling')}
-          className="flex min-h-[84px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-slate-300 bg-white px-5 py-4 text-left text-slate-950 shadow-xs transition-colors hover:border-blue-600 hover:bg-blue-50/40"
+          className="flex min-h-[68px] cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-left text-slate-950 shadow-xs transition-colors hover:border-blue-600 hover:bg-blue-50/40"
         >
           <TestTube2 className="h-7 w-7 shrink-0 text-blue-700" />
           <div>
-            <div className="text-[18px] font-bold">Sampling</div>
-            <div className="text-[15px] text-slate-700">{canSampling ? 'Schedule & collect' : 'View samples'}</div>
+            <div className="text-[14.5px] font-bold">Sampling</div>
+            <div className="text-[12.5px] text-slate-700">{canSampling ? 'Schedule & collect' : 'View samples'}</div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/qc/testing')}
-          className="flex min-h-[84px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-slate-300 bg-white px-5 py-4 text-left text-slate-950 shadow-xs transition-colors hover:border-blue-600 hover:bg-blue-50/40"
+          className="flex min-h-[68px] cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-left text-slate-950 shadow-xs transition-colors hover:border-blue-600 hover:bg-blue-50/40"
         >
           <FlaskConical className="h-7 w-7 shrink-0 text-indigo-700" />
           <div>
-            <div className="text-[18px] font-bold">Testing & Results</div>
-            <div className="text-[15px] text-slate-700">{canTesting ? 'Record lab results' : 'Read-only review'}</div>
+            <div className="text-[14.5px] font-bold">Testing & Results</div>
+            <div className="text-[12.5px] text-slate-700">{canTesting ? 'Record lab results' : 'Read-only review'}</div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/qc/decisions')}
-          className="flex min-h-[84px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-slate-300 bg-white px-5 py-4 text-left text-slate-950 shadow-xs transition-colors hover:border-blue-600 hover:bg-blue-50/40"
+          className="flex min-h-[68px] cursor-pointer items-center gap-4 rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-left text-slate-950 shadow-xs transition-colors hover:border-blue-600 hover:bg-blue-50/40"
         >
           <FileCheck2 className="h-7 w-7 shrink-0 text-emerald-700" />
           <div>
-            <div className="text-[18px] font-bold">QC Decisions</div>
-            <div className="text-[15px] text-slate-700">{canDecide ? 'Sync to Warehouse' : 'Review outcomes'}</div>
+            <div className="text-[14.5px] font-bold">QC Decisions</div>
+            <div className="text-[12.5px] text-slate-700">{canDecide ? 'Sync to Warehouse' : 'Review outcomes'}</div>
           </div>
         </button>
       </section>
@@ -185,7 +185,7 @@ export function QcDashboardPage() {
         />
       </section>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader
             title={`Pending Work Queue (${pendingWork.length + incomingWarehouseRequests.length})`}
@@ -200,18 +200,18 @@ export function QcDashboardPage() {
           />
           <CardContent className="p-0">
             {pendingWork.length === 0 && incomingWarehouseRequests.length === 0 ? (
-              <p className="px-6 py-10 text-center text-[17px] text-slate-600">
+              <p className="px-4 py-7 text-center text-[14px] text-slate-600">
                 No pending QC work right now.
               </p>
             ) : (
               <ul className="divide-y divide-slate-200">
                 {incomingWarehouseRequests.map((wh) => (
-                  <li key={wh.warehouseHandoverId} className="px-6 py-4">
+                  <li key={wh.warehouseHandoverId} className="px-4 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[17px] font-bold text-slate-950">{wh.materialName}</span>
+                      <span className="text-[14px] font-bold text-slate-950">{wh.materialName}</span>
                       <StatusBadge tone="warning" dot>New from Warehouse</StatusBadge>
                     </div>
-                    <p className="mt-1 text-[15.5px] text-slate-700">
+                    <p className="mt-1 text-[13px] text-slate-700">
                       A.R. <span className="font-mono font-semibold">{wh.arNumber || 'Pending'}</span>{wh.batchNumber ? ` • Batch ${wh.batchNumber}` : ''}
                     </p>
                   </li>
@@ -219,9 +219,9 @@ export function QcDashboardPage() {
                 {pendingWork.map((r) => {
                   const due = getDueStatus(r.dueDate, r.status)
                   return (
-                    <li key={r.id} className="px-6 py-4">
+                    <li key={r.id} className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[17px] font-bold text-slate-950">{r.materialName}</span>
+                        <span className="text-[14px] font-bold text-slate-950">{r.materialName}</span>
                         <div className="flex flex-wrap gap-1.5">
                           <StatusBadge tone={REQUEST_STATUS_TONE[r.status] ?? 'neutral'} dot>
                             {r.status}
@@ -231,7 +231,7 @@ export function QcDashboardPage() {
                           )}
                         </div>
                       </div>
-                      <p className="mt-1 text-[15.5px] text-slate-700">
+                      <p className="mt-1 text-[13px] text-slate-700">
                         A.R. <span className="font-mono font-semibold">{r.arNumber || 'Pending'}</span>{r.batchNumber ? ` • Batch ${r.batchNumber}` : ''}
                       </p>
                     </li>
@@ -250,15 +250,15 @@ export function QcDashboardPage() {
           <CardContent className="p-0">
             <ul className="divide-y divide-slate-200">
               {activities.slice(0, 6).map((act) => (
-                <li key={act.id} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
+                <li key={act.id} className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge tone="neutral">{act.category}</StatusBadge>
-                      <span className="text-[16.5px] font-bold text-slate-950">{act.action}</span>
+                      <span className="text-[13.5px] font-bold text-slate-950">{act.action}</span>
                     </div>
-                    <p className="mt-1 text-[15.5px] text-slate-700">{act.summary}</p>
+                    <p className="mt-1 text-[13px] text-slate-700">{act.summary}</p>
                   </div>
-                  <div className="shrink-0 text-[14.5px] text-slate-600 sm:text-right">
+                  <div className="shrink-0 text-[12.5px] text-slate-600 sm:text-right">
                     <div className="tabular-nums font-medium">{formatDateTime(act.timestamp)}</div>
                     <div>{act.actor}</div>
                   </div>

@@ -1,3 +1,4 @@
+import { appendAuditEntry, diffRecordChanges } from '../audit/auditLogService'
 import { readStorage, writeStorage } from '../storage/storageService'
 
 /**
@@ -215,6 +216,7 @@ export function registerMaterial({
   description = '',
   unit = 'kg',
   materialClass = 'Raw Material (RM)',
+  actor = 'Material Master',
 }) {
   const name = String(materialName || '').trim()
   if (!name) {
@@ -263,6 +265,17 @@ export function registerMaterial({
   state.nextProvisionalSeq = nextSeq
   saveMaterialMasterState(state)
 
+  appendAuditEntry({
+    module: 'Core',
+    entity: 'MaterialMaster',
+    recordId: created.materialCode,
+    action: 'Material Registered',
+    actor,
+    summary: `Registered ${created.materialName} (${created.materialCode}, provisional).`,
+    changes: diffRecordChanges({}, created, ['materialCode', 'materialName', 'category', 'description', 'unit', 'materialClass', 'isActive']),
+    timestamp: ts,
+  })
+
   return { ok: true, material: created }
 }
 
@@ -270,7 +283,10 @@ export function registerMaterial({
  * Updates descriptive details ONLY. `materialCode` and `id` are immutable
  * so historical transactions across Warehouse and QC never break.
  */
-export function updateMaterial(id, { materialName, category, description, unit, materialClass }) {
+export function updateMaterial(
+  id,
+  { materialName, category, description, unit, materialClass, actor = 'Material Master' }
+) {
   const state = loadMaterialMasterState()
   const target = state.materials.find((m) => m.id === id)
   if (!target) {
@@ -307,17 +323,42 @@ export function updateMaterial(id, { materialName, category, description, unit, 
 
   state.materials = state.materials.map((m) => (m.id === id ? updated : m))
   saveMaterialMasterState(state)
+
+  appendAuditEntry({
+    module: 'Core',
+    entity: 'MaterialMaster',
+    recordId: updated.materialCode,
+    action: 'Material Updated',
+    actor,
+    summary: `Updated descriptive fields for ${updated.materialName} (${updated.materialCode}).`,
+    changes: diffRecordChanges(target, updated, ['materialName', 'category', 'description', 'unit', 'materialClass']),
+    timestamp: ts,
+  })
+
   return { ok: true, material: updated }
 }
 
-export function setMaterialActiveStatus(id, isActive) {
+export function setMaterialActiveStatus(id, isActive, actor = 'Material Master') {
   const state = loadMaterialMasterState()
   const target = state.materials.find((m) => m.id === id)
   if (!target) return { ok: false, error: 'Material record not found.' }
 
-  const updated = { ...target, isActive: Boolean(isActive), updatedAt: nowIso() }
+  const ts = nowIso()
+  const updated = { ...target, isActive: Boolean(isActive), updatedAt: ts }
   state.materials = state.materials.map((m) => (m.id === id ? updated : m))
   saveMaterialMasterState(state)
+
+  appendAuditEntry({
+    module: 'Core',
+    entity: 'MaterialMaster',
+    recordId: updated.materialCode,
+    action: updated.isActive ? 'Material Activated' : 'Material Deactivated',
+    actor,
+    summary: `${updated.isActive ? 'Activated' : 'Deactivated'} ${updated.materialName} (${updated.materialCode}).`,
+    changes: diffRecordChanges(target, updated, ['isActive']),
+    timestamp: ts,
+  })
+
   return { ok: true, material: updated }
 }
 
@@ -344,7 +385,7 @@ export function isMaterialReferenced(materialCode) {
   return list.some((rec) => String(rec?.materialCode || '').trim().toUpperCase() === code)
 }
 
-export function deleteMaterial(id) {
+export function deleteMaterial(id, actor = 'Material Master') {
   const state = loadMaterialMasterState()
   const target = state.materials.find((m) => m.id === id)
   if (!target) return { ok: false, error: 'Material record not found.' }
@@ -358,5 +399,16 @@ export function deleteMaterial(id) {
 
   state.materials = state.materials.filter((m) => m.id !== id)
   saveMaterialMasterState(state)
+
+  appendAuditEntry({
+    module: 'Core',
+    entity: 'MaterialMaster',
+    recordId: target.materialCode,
+    action: 'Material Deleted',
+    actor,
+    summary: `Deleted unreferenced material ${target.materialName} (${target.materialCode}).`,
+    changes: [{ field: 'materialCode', before: target.materialCode, after: null }],
+  })
+
   return { ok: true }
 }

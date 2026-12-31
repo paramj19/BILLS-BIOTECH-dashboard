@@ -6,6 +6,8 @@ import { Card } from '../../../components/common/Card'
 import { DataTable } from '../../../components/common/DataTable'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatusBadge } from '../../../components/common/StatusBadge'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { ENTRY_GATE_PERMISSIONS } from '../permissions'
 import { DetailDrawerModal } from '../components/DetailDrawerModal'
 import { VehicleFormModal } from '../components/VehicleFormModal'
 import { VehicleInspectionModal } from '../components/VehicleInspectionModal'
@@ -20,6 +22,9 @@ import { formatDateTime, formatDuration, formatTimeOnly } from '../utils/formatt
 
 export function VehicleManagementPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { can } = usePermission()
+  const canCreate = can(ENTRY_GATE_PERMISSIONS.CREATE)
+  const canEdit = can(ENTRY_GATE_PERMISSIONS.EDIT)
   const {
     vehicles,
     createVehicle,
@@ -32,7 +37,7 @@ export function VehicleManagementPage() {
   const [search, setSearch] = useState('')
   const [directionFilter, setDirectionFilter] = useState('All')
   const nowMs = useNow()
-  const [formOpen, setFormOpen] = useState(() => searchParams.get('action') === 'new')
+  const [formOpen, setFormOpen] = useState(() => canCreate && searchParams.get('action') === 'new')
   const [editingVehicle, setEditingVehicle] = useState(null)
   const [inspectingVehicle, setInspectingVehicle] = useState(null)
   const [detailVehicle, setDetailVehicle] = useState(null)
@@ -65,10 +70,10 @@ export function VehicleManagementPage() {
       header: 'Vehicle',
       render: (row) => (
         <div>
-          <div className="font-mono text-[16px] font-bold text-slate-900">
+          <div className="font-mono text-[13.5px] font-bold text-slate-900">
             {row.registrationNumber}
           </div>
-          <div className="text-[15.5px] text-slate-600">
+          <div className="text-[13px] text-slate-600">
             {row.direction} • {row.vehicleType}
           </div>
         </div>
@@ -79,8 +84,8 @@ export function VehicleManagementPage() {
       header: 'Driver & Company',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-semibold text-slate-900">{row.driverName}</div>
-          <div className="text-[15.5px] text-slate-600">{row.company}</div>
+          <div className="text-[13px] font-semibold text-slate-900">{row.driverName}</div>
+          <div className="text-[13px] text-slate-600">{row.company}</div>
         </div>
       ),
     },
@@ -101,10 +106,10 @@ export function VehicleManagementPage() {
       key: 'time',
       header: 'Time & Stay',
       render: (row) => (
-        <div className="tabular-nums text-[16px] text-slate-700">
+        <div className="tabular-nums text-[13.5px] text-slate-700">
           <div>In: {formatTimeOnly(row.arrivalTime)}</div>
           {row.departureTime && <div className="text-slate-600">Out: {formatTimeOnly(row.departureTime)}</div>}
-          <div className="mt-0.5 text-[15.5px] font-bold text-blue-800">
+          <div className="mt-0.5 text-[13px] font-bold text-blue-800">
             Stay: {formatDuration(row.arrivalTime, row.departureTime, nowMs)}
           </div>
         </div>
@@ -125,7 +130,7 @@ export function VehicleManagementPage() {
       align: 'right',
       render: (row) => (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {row.status !== VEHICLE_STATUS.CHECKED_OUT && (
+          {canEdit && row.status !== VEHICLE_STATUS.CHECKED_OUT && (
             <Button
               variant="secondary"
               size="sm"
@@ -135,14 +140,15 @@ export function VehicleManagementPage() {
               Inspect
             </Button>
           )}
-          {(row.status === VEHICLE_STATUS.PENDING_INSPECTION ||
-            row.status === VEHICLE_STATUS.INSPECTED) && (
-            <Button variant="primary" size="sm" onClick={() => checkInVehicle(row.id)}>
-              <LogIn className="h-4 w-4" />
-              Check In
-            </Button>
-          )}
-          {row.status === VEHICLE_STATUS.INSIDE && (
+          {canEdit &&
+            (row.status === VEHICLE_STATUS.PENDING_INSPECTION ||
+              row.status === VEHICLE_STATUS.INSPECTED) && (
+              <Button variant="primary" size="sm" onClick={() => checkInVehicle(row.id)}>
+                <LogIn className="h-4 w-4" />
+                Check In
+              </Button>
+            )}
+          {canEdit && row.status === VEHICLE_STATUS.INSIDE && (
             <Button variant="primary" size="sm" onClick={() => checkOutVehicle(row.id)}>
               <LogOut className="h-4 w-4" />
               Check Out
@@ -157,35 +163,39 @@ export function VehicleManagementPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Entry Gate"
         title="Vehicles"
         subtitle="Log arriving or leaving vehicles, complete the 5-point check, and mark Check In / Check Out."
         actions={
-          <Button
-            size="lg"
-            onClick={() => {
-              setEditingVehicle(null)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="h-5 w-5" />
-            New Vehicle
-          </Button>
+          canCreate ? (
+            <Button
+              size="lg"
+              onClick={() => {
+                setEditingVehicle(null)
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="h-5 w-5" />
+              New Vehicle
+            </Button>
+          ) : (
+            <StatusBadge tone="neutral">Read-Only</StatusBadge>
+          )
         }
       />
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search vehicle number, driver, or company..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-10 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
 
@@ -195,7 +205,7 @@ export function VehicleManagementPage() {
                 key={dir}
                 type="button"
                 onClick={() => setDirectionFilter(dir)}
-                className={`cursor-pointer rounded-lg border px-4 py-2 text-[16px] font-semibold transition-colors ${
+                className={`cursor-pointer rounded-lg border px-4 py-2 text-[13.5px] font-semibold transition-colors ${
                   directionFilter === dir
                     ? 'border-blue-700 bg-blue-700 text-white'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -239,7 +249,7 @@ export function VehicleManagementPage() {
         badge={detailVehicle?.status}
         badgeTone={VEHICLE_STATUS_TONE[detailVehicle?.status] ?? 'neutral'}
         footerActions={
-          detailVehicle && detailVehicle.status !== VEHICLE_STATUS.CHECKED_OUT && (
+          canEdit && detailVehicle && detailVehicle.status !== VEHICLE_STATUS.CHECKED_OUT && (
             <Button
               variant="secondary"
               onClick={() => {
@@ -278,7 +288,7 @@ export function VehicleManagementPage() {
               <div className="mb-2.5 text-[12px] font-bold tracking-wide text-slate-600 uppercase">
                 Safety Checklist
               </div>
-              <ul className="space-y-2 text-[15.5px]">
+              <ul className="space-y-2 text-[13px]">
                 {VEHICLE_INSPECTION_ITEMS.map((item) => {
                   const passed = Boolean(detailVehicle.inspection?.[item.key])
                   return (

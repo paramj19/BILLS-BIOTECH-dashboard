@@ -12,6 +12,8 @@ import { Card, CardHeader } from '../../../components/common/Card'
 import { DataTable } from '../../../components/common/DataTable'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatusBadge } from '../../../components/common/StatusBadge'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { WAREHOUSE_PERMISSIONS } from '../permissions'
 import { DiscrepancyModal } from '../components/DiscrepancyModal'
 import { InwardFormModal } from '../components/InwardFormModal'
 import { WarehouseDetailModal } from '../components/WarehouseDetailModal'
@@ -20,6 +22,9 @@ import { INWARD_STATUS, INWARD_STATUS_TONE } from '../utils/constants'
 import { formatDateTime } from '../utils/formatters'
 
 export function MaterialInwardPage() {
+  const { can } = usePermission()
+  const canReceive = can(WAREHOUSE_PERMISSIONS.RECEIVE)
+  const canQuarantine = can(WAREHOUSE_PERMISSIONS.MANAGE_QUARANTINE)
   const {
     pendingGateArrivals,
     inwardRecords,
@@ -71,8 +76,8 @@ export function MaterialInwardPage() {
       header: 'Gate Ref & PO',
       render: (row) => (
         <div>
-          <div className="font-mono text-[15px] font-bold text-slate-900">{row.gateEntryId}</div>
-          <div className="font-mono text-[15.5px] text-slate-600">{row.poNumber}</div>
+          <div className="font-mono text-[12.5px] font-bold text-slate-900">{row.gateEntryId}</div>
+          <div className="font-mono text-[13px] text-slate-600">{row.poNumber}</div>
         </div>
       ),
     },
@@ -81,8 +86,8 @@ export function MaterialInwardPage() {
       header: 'Supplier & Material',
       render: (row) => (
         <div>
-          <div className="text-[16px] font-bold text-slate-900">{row.materialDescription}</div>
-          <div className="text-[16px] text-slate-600">{row.supplierName}</div>
+          <div className="text-[13.5px] font-bold text-slate-900">{row.materialDescription}</div>
+          <div className="text-[13.5px] text-slate-600">{row.supplierName}</div>
         </div>
       ),
     },
@@ -91,8 +96,8 @@ export function MaterialInwardPage() {
       header: 'Vehicle & Driver',
       render: (row) => (
         <div>
-          <div className="font-mono text-[15px] font-semibold text-slate-900">{row.vehicleNumber}</div>
-          <div className="text-[15.5px] text-slate-600">{row.driverDetails}</div>
+          <div className="font-mono text-[12.5px] font-semibold text-slate-900">{row.vehicleNumber}</div>
+          <div className="text-[13px] text-slate-600">{row.driverDetails}</div>
         </div>
       ),
     },
@@ -101,8 +106,8 @@ export function MaterialInwardPage() {
       header: 'Count & Arrival',
       render: (row) => (
         <div>
-          <div className="text-[15px] font-semibold text-slate-800">{row.packageCount}</div>
-          <div className="tabular-nums text-[15.5px] text-slate-600">
+          <div className="text-[12.5px] font-semibold text-slate-800">{row.packageCount}</div>
+          <div className="tabular-nums text-[13px] text-slate-600">
             {formatDateTime(row.gateArrivalTime)}
           </div>
         </div>
@@ -112,12 +117,15 @@ export function MaterialInwardPage() {
       key: 'actions',
       header: 'Action',
       align: 'right',
-      render: (row) => (
-        <Button size="sm" onClick={() => setSelectedGateArrival(row)}>
-          <ClipboardCheck className="h-4.5 w-4.5" />
-          Start Inward
-        </Button>
-      ),
+      render: (row) =>
+        canReceive ? (
+          <Button size="sm" onClick={() => setSelectedGateArrival(row)}>
+            <ClipboardCheck className="h-4.5 w-4.5" />
+            Start Inward
+          </Button>
+        ) : (
+          <StatusBadge tone="neutral">Read-Only</StatusBadge>
+        ),
     },
   ]
 
@@ -127,11 +135,11 @@ export function MaterialInwardPage() {
       header: 'A.R. Number',
       render: (row) => (
         <div>
-          <div className="font-mono text-[15px] font-bold text-blue-800">
+          <div className="font-mono text-[12.5px] font-bold text-blue-800">
             {row.arNumber || 'Pending Confirmation'}
           </div>
           {row.numberingConflict && (
-            <div className="text-[13px] font-semibold text-rose-700">Numbering conflict — review</div>
+            <div className="text-[11.5px] font-semibold text-rose-700">Numbering conflict — review</div>
           )}
         </div>
       ),
@@ -141,8 +149,8 @@ export function MaterialInwardPage() {
       header: 'Material & Supplier',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.materialName}</div>
-          <div className="text-[15.5px] text-slate-600">
+          <div className="text-[13px] font-bold text-slate-900">{row.materialName}</div>
+          <div className="text-[13px] text-slate-600">
             {row.supplierName} • PO {row.poNumber}
           </div>
         </div>
@@ -153,10 +161,10 @@ export function MaterialInwardPage() {
       header: 'Received Qty',
       render: (row) => (
         <div>
-          <div className="tabular-nums text-[15.5px] font-bold text-slate-900">
+          <div className="tabular-nums text-[13px] font-bold text-slate-900">
             {row.receivedQty} {row.unit}
           </div>
-          <div className="text-[15.5px] text-slate-600">{row.packagesReceived}</div>
+          <div className="text-[13px] text-slate-600">{row.packagesReceived}</div>
         </div>
       ),
     },
@@ -175,25 +183,27 @@ export function MaterialInwardPage() {
       align: 'right',
       render: (row) => (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {row.status === INWARD_STATUS.PENDING_VERIFICATION && (
+          {canReceive && row.status === INWARD_STATUS.PENDING_VERIFICATION && (
             <Button variant="primary" size="sm" onClick={() => verifyInwardPo(row.id)}>
               Verify PO
             </Button>
           )}
-          {(row.status === INWARD_STATUS.VERIFIED ||
-            row.status === INWARD_STATUS.DISCREPANCY) && (
-            <Button variant="success" size="sm" onClick={() => confirmInwardReceipt(row.id)}>
-              <CheckCircle2 className="h-4.5 w-4.5" />
-              Confirm Receipt
-            </Button>
-          )}
-          {row.status === INWARD_STATUS.RECEIPT_CONFIRMED && (
+          {canReceive &&
+            (row.status === INWARD_STATUS.VERIFIED ||
+              row.status === INWARD_STATUS.DISCREPANCY) && (
+              <Button variant="success" size="sm" onClick={() => confirmInwardReceipt(row.id)}>
+                <CheckCircle2 className="h-4.5 w-4.5" />
+                Confirm Receipt
+              </Button>
+            )}
+          {canQuarantine && row.status === INWARD_STATUS.RECEIPT_CONFIRMED && (
             <Button variant="primary" size="sm" onClick={() => moveInwardToQuarantine(row.id)}>
               <ShieldAlert className="h-4.5 w-4.5" />
               Move to Quarantine
             </Button>
           )}
-          {row.status !== INWARD_STATUS.IN_QUARANTINE &&
+          {canReceive &&
+            row.status !== INWARD_STATUS.IN_QUARANTINE &&
             row.status !== INWARD_STATUS.DISCREPANCY && (
               <Button
                 variant="danger-outline"
@@ -213,7 +223,7 @@ export function MaterialInwardPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse"
         title="Material Inward"
@@ -250,20 +260,20 @@ export function MaterialInwardPage() {
         />
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search inward ref, PO, GRN, A.R., supplier, batch..."
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[16px] text-slate-800 focus:border-blue-600 focus:outline-none"
+            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[13.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
             aria-label="Filter inward status"
           >
             <option value="All">All Statuses</option>
@@ -312,6 +322,7 @@ export function MaterialInwardPage() {
         badge={detailRecord?.status}
         badgeTone={INWARD_STATUS_TONE[detailRecord?.status] ?? 'neutral'}
         footerActions={
+          canReceive &&
           detailRecord &&
           detailRecord.status !== INWARD_STATUS.IN_QUARANTINE && (
             <Button
@@ -353,8 +364,8 @@ export function MaterialInwardPage() {
         }
         extraContent={
           detailRecord?.hasDiscrepancy && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[15px] text-rose-900">
-              <div className="text-[15.5px] font-bold tracking-wide text-rose-700 uppercase">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[12.5px] text-rose-900">
+              <div className="text-[13px] font-bold tracking-wide text-rose-700 uppercase">
                 Discrepancy Notes
               </div>
               <p className="mt-1">{detailRecord.discrepancyNotes}</p>

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { appendAuditEntry, diffRecordChanges } from '../../../core/audit/auditLogService'
 import { generateArNumberForInward } from '../../../core/numbering/numberingService'
 import { useAuth } from '../../../core/auth/useAuth'
 import { useNotifications } from '../../../core/notifications/useNotifications'
+import { usePermission } from '../../../core/permissions/usePermission'
 import { getIncomingMaterialArrivals } from '../../entry-gate'
+import { WAREHOUSE_PERMISSIONS } from '../permissions'
 import {
   loadWarehouseState,
   resetWarehouseState,
@@ -37,6 +40,7 @@ import { WarehouseContext } from './WarehouseContext'
  */
 export function WarehouseProvider({ children }) {
   const { user } = useAuth()
+  const { can } = usePermission()
   const { addNotification, pushToast } = useNotifications()
   const [state, setState] = useState(() => loadWarehouseState())
   const [gateArrivals, setGateArrivals] = useState(() => getIncomingMaterialArrivals())
@@ -44,6 +48,19 @@ export function WarehouseProvider({ children }) {
   useEffect(() => {
     saveWarehouseState(state)
   }, [state])
+
+  const ensurePermission = useCallback(
+    (permission, actionLabel) => {
+      if (can(permission)) return true
+      pushToast({
+        title: 'Permission Required',
+        message: `Your role cannot ${actionLabel}.`,
+        severity: 'danger',
+      })
+      return false
+    },
+    [can, pushToast]
+  )
 
   const refreshGateArrivals = useCallback(() => {
     setGateArrivals(getIncomingMaterialArrivals())
@@ -57,19 +74,19 @@ export function WarehouseProvider({ children }) {
 
   const actorName = user?.name || 'Warehouse Supervisor'
 
+  // PURE helper — never triggers localStorage or audit side effects inside setState updaters.
   const appendActivity = useCallback(
-    (list, category, action, summary) =>
-      [
-        {
-          id: `wh-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: nowIso(),
-          category,
-          action,
-          summary,
-          actor: actorName,
-        },
-        ...list,
-      ].slice(0, 100),
+    (list, category, action, summary, timestamp = nowIso()) => [
+      {
+        id: `wh-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp,
+        category,
+        action,
+        summary,
+        actor: actorName,
+      },
+      ...list,
+    ],
     [actorName]
   )
 
@@ -128,6 +145,7 @@ export function WarehouseProvider({ children }) {
   // --- MATERIAL INWARD ---
   const createInwardFromGate = useCallback(
     (gateArrival, payload) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.RECEIVE, 'create material inward entries')) return null
       // Prevent duplicate inward records for the same Entry Gate arrival.
       const duplicate = state.inwardRecords.some(
         (r) => r.gateEntryId === gateArrival.gateEntryId
@@ -201,16 +219,27 @@ export function WarehouseProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const action = hasDiscrepancy ? 'Inward Discrepancy Logged' : 'Inward Record Created'
+      const summary = `${id} created from ${gateArrival.gateEntryId} (${created.materialName} — ${created.receivedQty} ${created.unit}).`
       setState((prev) => ({
         ...prev,
         inwardRecords: [created, ...prev.inwardRecords],
-        activities: appendActivity(
-          prev.activities,
-          'Inward',
-          hasDiscrepancy ? 'Inward Discrepancy Logged' : 'Inward Record Created',
-          `${id} created from ${gateArrival.gateEntryId} (${created.materialName} — ${created.receivedQty} ${created.unit}).`
-        ),
+        activities: appendActivity(prev.activities, 'Inward', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Inward',
+        recordId: id,
+        action,
+        actor: actorName,
+        reason: hasDiscrepancy ? created.discrepancyNotes : '',
+        summary,
+        changes: [
+          { field: 'status', before: '', after: created.status },
+          { field: 'receivedQty', before: null, after: created.receivedQty },
+        ],
+        timestamp,
+      })
 
       if (hasDiscrepancy) {
         addNotification({
@@ -229,61 +258,77 @@ export function WarehouseProvider({ children }) {
       }
       return created
     },
-    [state.inwardRecords, actorName, appendActivity, addNotification, pushToast]
+    [state.inwardRecords, actorName, appendActivity, addNotification, pushToast, ensurePermission]
   )
 
   const updateInwardRecord = useCallback(
     (id, payload) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.RECEIVE, 'edit inward records')) return
+      const before = state.inwardRecords.find((rec) => rec.id === id)
+      if (!before) return
       const timestamp = nowIso()
+      const hasDiscrepancy =
+        payload.hasDiscrepancy !== undefined ? Boolean(payload.hasDiscrepancy) : before.hasDiscrepancy
+      const updated = {
+        ...before,
+        ...payload,
+        // Preserve immutable references, official business numbers & receipt timestamps
+        id: before.id,
+        arNumber: before.arNumber || '',
+        batchNumber: before.batchNumber || '',
+        grnNumber: before.grnNumber || '',
+        gateEntryId: before.gateEntryId,
+        gateArrivalTime: before.gateArrivalTime,
+        receivedAt: before.receivedAt,
+        quarantineId: before.quarantineId,
+        createdAt: before.createdAt,
+        discrepancyNotes: hasDiscrepancy
+          ? (payload.discrepancyNotes ?? before.discrepancyNotes).trim()
+          : '',
+        status: hasDiscrepancy
+          ? INWARD_STATUS.DISCREPANCY
+          : before.status === INWARD_STATUS.DISCREPANCY
+          ? INWARD_STATUS.PENDING_VERIFICATION
+          : before.status,
+        updatedAt: timestamp,
+      }
+      const summary = `Updated ${id}.`
       setState((prev) => ({
         ...prev,
-        inwardRecords: prev.inwardRecords.map((rec) => {
-          if (rec.id !== id) return rec
-          const hasDiscrepancy =
-            payload.hasDiscrepancy !== undefined ? Boolean(payload.hasDiscrepancy) : rec.hasDiscrepancy
-          return {
-            ...rec,
-            ...payload,
-            // Preserve immutable references, official business numbers & receipt timestamps
-            id: rec.id,
-            arNumber: rec.arNumber || '',
-            batchNumber: rec.batchNumber || '',
-            grnNumber: rec.grnNumber || '',
-            gateEntryId: rec.gateEntryId,
-            gateArrivalTime: rec.gateArrivalTime,
-            receivedAt: rec.receivedAt,
-            quarantineId: rec.quarantineId,
-            createdAt: rec.createdAt,
-            discrepancyNotes: hasDiscrepancy
-              ? (payload.discrepancyNotes ?? rec.discrepancyNotes).trim()
-              : '',
-            status: hasDiscrepancy
-              ? INWARD_STATUS.DISCREPANCY
-              : rec.status === INWARD_STATUS.DISCREPANCY
-              ? INWARD_STATUS.PENDING_VERIFICATION
-              : rec.status,
-            updatedAt: timestamp,
-          }
-        }),
-        activities: appendActivity(
-          prev.activities,
-          'Inward',
-          'Inward Record Updated',
-          `Updated ${id}.`
-        ),
+        inwardRecords: prev.inwardRecords.map((rec) => (rec.id === id ? updated : rec)),
+        activities: appendActivity(prev.activities, 'Inward', 'Inward Record Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Inward',
+        recordId: id,
+        action: 'Inward Record Updated',
+        actor: actorName,
+        reason: updated.discrepancyNotes || '',
+        summary,
+        changes: diffRecordChanges(before, updated),
+        timestamp,
+      })
       pushToast({
         title: 'Inward Updated',
         message: `Changes saved for ${id}.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.inwardRecords, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const verifyInwardPo = useCallback(
     (id) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.RECEIVE, 'verify purchase orders')) return
+      const target = state.inwardRecords.find((rec) => rec.id === id)
+      if (!target) return
       const timestamp = nowIso()
+      const nextStatus =
+        target.status === INWARD_STATUS.PENDING_VERIFICATION
+          ? INWARD_STATUS.VERIFIED
+          : target.status
+      const summary = `${id} verified against Purchase Order.`
       setState((prev) => ({
         ...prev,
         inwardRecords: prev.inwardRecords.map((rec) =>
@@ -291,33 +336,43 @@ export function WarehouseProvider({ children }) {
             ? {
                 ...rec,
                 poVerified: true,
-                status:
-                  rec.status === INWARD_STATUS.PENDING_VERIFICATION
-                    ? INWARD_STATUS.VERIFIED
-                    : rec.status,
+                status: nextStatus,
                 updatedAt: timestamp,
               }
             : rec
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Inward',
-          'PO Verified',
-          `${id} verified against Purchase Order.`
-        ),
+        activities: appendActivity(prev.activities, 'Inward', 'PO Verified', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Inward',
+        recordId: id,
+        action: 'PO Verified',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'poVerified', before: Boolean(target.poVerified), after: true },
+          ...(nextStatus !== target.status ? [{ field: 'status', before: target.status, after: nextStatus }] : []),
+        ],
+        timestamp,
+      })
       pushToast({
         title: 'PO Verified',
         message: `${id} marked verified against PO.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.inwardRecords, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const recordInwardDiscrepancy = useCallback(
     (id, notes) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.RECEIVE, 'record inward discrepancies')) return
+      const target = state.inwardRecords.find((rec) => rec.id === id)
+      if (!target) return
+      const cleanNotes = notes.trim()
       const timestamp = nowIso()
+      const summary = `${id}: ${cleanNotes}`
       setState((prev) => ({
         ...prev,
         inwardRecords: prev.inwardRecords.map((rec) =>
@@ -325,32 +380,42 @@ export function WarehouseProvider({ children }) {
             ? {
                 ...rec,
                 hasDiscrepancy: true,
-                discrepancyNotes: notes.trim(),
+                discrepancyNotes: cleanNotes,
                 status: INWARD_STATUS.DISCREPANCY,
                 updatedAt: timestamp,
               }
             : rec
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Inward',
-          'Discrepancy Recorded',
-          `${id}: ${notes.trim()}`
-        ),
+        activities: appendActivity(prev.activities, 'Inward', 'Discrepancy Recorded', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Inward',
+        recordId: id,
+        action: 'Discrepancy Recorded',
+        actor: actorName,
+        reason: cleanNotes,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: INWARD_STATUS.DISCREPANCY },
+          { field: 'discrepancyNotes', before: target.discrepancyNotes || '', after: cleanNotes },
+        ],
+        timestamp,
+      })
       addNotification({
         title: 'Inward Discrepancy Reported',
-        message: `${id} flagged with discrepancy: ${notes.trim()}`,
+        message: `${id} flagged with discrepancy: ${cleanNotes}`,
         sourceModule: 'Warehouse',
         targetDepartment: 'QA',
         severity: 'warning',
       })
     },
-    [appendActivity, addNotification]
+    [state.inwardRecords, actorName, appendActivity, addNotification, ensurePermission]
   )
 
   const confirmInwardReceipt = useCallback(
     (id) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.RECEIVE, 'confirm inward receipts')) return null
       const target = state.inwardRecords.find((rec) => rec.id === id)
       if (!target) return null
       const timestamp = nowIso()
@@ -358,8 +423,12 @@ export function WarehouseProvider({ children }) {
       // Single authoritative generation point for A.R. Number (idempotent & immutable).
       const { arNumber, created: isNewAr, conflict } = generateArNumberForInward(
         target.id,
-        target.arNumber
+        target.arNumber,
+        actorName
       )
+      const assignedAr = target.arNumber || arNumber
+      const action = isNewAr ? 'Receipt Confirmed & A.R. Assigned' : 'Receipt Confirmed'
+      const summary = `${id} confirmed by Warehouse (${actorName}). A.R. Number: ${assignedAr}.`
 
       setState((prev) => ({
         ...prev,
@@ -367,7 +436,7 @@ export function WarehouseProvider({ children }) {
           rec.id === id
             ? {
                 ...rec,
-                arNumber: rec.arNumber || arNumber,
+                arNumber: assignedAr,
                 numberingConflict: Boolean(rec.numberingConflict || conflict),
                 poVerified: true,
                 status: INWARD_STATUS.RECEIPT_CONFIRMED,
@@ -375,27 +444,36 @@ export function WarehouseProvider({ children }) {
               }
             : rec
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Inward',
-          isNewAr ? 'Receipt Confirmed & A.R. Assigned' : 'Receipt Confirmed',
-          `${id} confirmed by Warehouse (${actorName}). A.R. Number: ${target.arNumber || arNumber}.`
-        ),
+        activities: appendActivity(prev.activities, 'Inward', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Inward',
+        recordId: id,
+        action,
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: INWARD_STATUS.RECEIPT_CONFIRMED },
+          ...(target.arNumber !== assignedAr ? [{ field: 'arNumber', before: target.arNumber || '', after: assignedAr }] : []),
+        ],
+        timestamp,
+      })
       pushToast({
         title: conflict ? 'Numbering Conflict Flagged' : 'Receipt Confirmed',
         message: conflict
           ? `Existing A.R. Number ${target.arNumber} kept and flagged for review.`
-          : `A.R. Number ${target.arNumber || arNumber} assigned. Ready for Quarantine.`,
+          : `A.R. Number ${assignedAr} assigned. Ready for Quarantine.`,
         severity: conflict ? 'warning' : 'success',
       })
-      return target.arNumber || arNumber
+      return assignedAr
     },
-    [state.inwardRecords, actorName, appendActivity, pushToast]
+    [state.inwardRecords, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const moveInwardToQuarantine = useCallback(
     (inwardId) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.MANAGE_QUARANTINE, 'move material to quarantine')) return null
       const inward = state.inwardRecords.find((r) => r.id === inwardId)
       if (!inward || inward.quarantineId) return null
       if (!inward.arNumber) {
@@ -441,6 +519,7 @@ export function WarehouseProvider({ children }) {
 
       const newContainers = buildContainersForLot(qRecord, 0, timestamp)
 
+      const summary = `${qRecord.materialName} (${qRecord.arNumber}) placed in ${qRecord.storageLocation} (${newContainers.length} container(s)).`
       setState((prev) => ({
         ...prev,
         inwardRecords: prev.inwardRecords.map((r) =>
@@ -450,13 +529,21 @@ export function WarehouseProvider({ children }) {
         ),
         quarantineRecords: [qRecord, ...prev.quarantineRecords],
         containers: [...(prev.containers ?? []), ...newContainers],
-        activities: appendActivity(
-          prev.activities,
-          'Quarantine',
-          'Moved to Quarantine',
-          `${qRecord.materialName} (${qRecord.batchNumber}) placed in ${qRecord.storageLocation} (${newContainers.length} container(s)).`
-        ),
+        activities: appendActivity(prev.activities, 'Quarantine', 'Moved to Quarantine', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Quarantine',
+        recordId: quarantineId,
+        action: 'Moved to Quarantine',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'qcStatus', before: '', after: QUARANTINE_STATUS.QUARANTINED },
+          { field: 'storageLocation', before: '', after: qRecord.storageLocation },
+        ],
+        timestamp,
+      })
 
       pushToast({
         title: 'Moved to Quarantine',
@@ -465,44 +552,51 @@ export function WarehouseProvider({ children }) {
       })
       return qRecord
     },
-    [state.inwardRecords, state.quarantineRecords, appendActivity, pushToast]
+    [state.inwardRecords, state.quarantineRecords, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- QUARANTINE ---
   const updateQuarantineDetails = useCallback(
     (id, { storageLocation, remarks }) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.MANAGE_QUARANTINE, 'update quarantine records')) return
+      const before = state.quarantineRecords.find((q) => q.id === id)
+      if (!before) return
       const timestamp = nowIso()
+      const updated = {
+        ...before,
+        storageLocation: storageLocation ?? before.storageLocation,
+        remarks: remarks ?? before.remarks,
+        updatedAt: timestamp,
+      }
+      const summary = `Updated location/notes for ${id}.`
       setState((prev) => ({
         ...prev,
-        quarantineRecords: prev.quarantineRecords.map((q) =>
-          q.id === id
-            ? {
-                ...q,
-                storageLocation: storageLocation ?? q.storageLocation,
-                remarks: remarks ?? q.remarks,
-                updatedAt: timestamp,
-              }
-            : q
-        ),
-        activities: appendActivity(
-          prev.activities,
-          'Quarantine',
-          'Quarantine Updated',
-          `Updated location/notes for ${id}.`
-        ),
+        quarantineRecords: prev.quarantineRecords.map((q) => (q.id === id ? updated : q)),
+        activities: appendActivity(prev.activities, 'Quarantine', 'Quarantine Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Quarantine',
+        recordId: id,
+        action: 'Quarantine Updated',
+        actor: actorName,
+        summary,
+        changes: diffRecordChanges(before, updated, ['storageLocation', 'remarks']),
+        timestamp,
+      })
       pushToast({
         title: 'Quarantine Record Updated',
         message: `Saved changes for ${id}.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.quarantineRecords, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- QC HANDOVER ---
   const createQcHandover = useCallback(
     (quarantineId, remarks = '') => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.QC_HANDOVER, 'create QC handover requests')) return null
       const lot = state.quarantineRecords.find((q) => q.id === quarantineId)
       if (!lot) return null
 
@@ -542,6 +636,7 @@ export function WarehouseProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const summary = `A.R. ${lot.arNumber || id} sent to QC for ${lot.materialName}.`
       setState((prev) => ({
         ...prev,
         qcHandovers: [handover, ...prev.qcHandovers],
@@ -550,13 +645,19 @@ export function WarehouseProvider({ children }) {
             ? { ...q, qcStatus: QUARANTINE_STATUS.AWAITING_SAMPLING, updatedAt: timestamp }
             : q
         ),
-        activities: appendActivity(
-          prev.activities,
-          'QC',
-          'QC Handover Requested',
-          `A.R. ${lot.arNumber || id} sent to QC for ${lot.materialName}.`
-        ),
+        activities: appendActivity(prev.activities, 'QC', 'QC Handover Requested', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'QcHandover',
+        recordId: id,
+        action: 'QC Handover Requested',
+        actor: actorName,
+        reason: handover.remarks,
+        summary,
+        changes: [{ field: 'qcStatus', before: lot.qcStatus, after: QUARANTINE_STATUS.AWAITING_SAMPLING }],
+        timestamp,
+      })
 
       addNotification({
         title: 'QC Handover Request Created',
@@ -567,12 +668,15 @@ export function WarehouseProvider({ children }) {
       })
       return handover
     },
-    [state.quarantineRecords, state.qcHandovers, actorName, appendActivity, addNotification, pushToast]
+    [state.quarantineRecords, state.qcHandovers, actorName, appendActivity, addNotification, pushToast, ensurePermission]
   )
 
   // --- MATERIAL ISSUE ---
   const createMaterialIssue = useCallback(
     (payload, confirmImmediately = true) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.ISSUE, 'issue materials')) {
+        return { ok: false, error: 'Permission required to issue materials.' }
+      }
       const lot = inventoryItems.find((item) => item.id === payload.quarantineId)
       if (!lot) {
         return { ok: false, error: 'Selected material batch was not found.' }
@@ -653,17 +757,28 @@ export function WarehouseProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const action = confirmImmediately ? 'Material Issued' : 'Issue Request Saved'
+      const summary = `${id}: ${qty} ${lot.unit} of ${lot.materialName} (${lot.arNumber || lot.batchNumber}) for ${created.department}.`
       setState((prev) => ({
         ...prev,
         issues: [created, ...prev.issues],
         containers: confirmImmediately ? nextContainers : prev.containers,
-        activities: appendActivity(
-          prev.activities,
-          'Issue',
-          confirmImmediately ? 'Material Issued' : 'Issue Request Saved',
-          `${id}: ${qty} ${lot.unit} of ${lot.materialName} (${lot.batchNumber}) for ${created.department}.`
-        ),
+        activities: appendActivity(prev.activities, 'Issue', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Issue',
+        recordId: id,
+        action,
+        actor: actorName,
+        reason: created.remarks || '',
+        summary,
+        changes: [
+          { field: 'status', before: '', after: created.status },
+          { field: 'issuedQty', before: 0, after: qty },
+        ],
+        timestamp,
+      })
 
       pushToast({
         title: confirmImmediately ? 'Material Issued' : 'Issue Request Saved',
@@ -672,11 +787,14 @@ export function WarehouseProvider({ children }) {
       })
       return { ok: true, record: created }
     },
-    [inventoryItems, state.issues, state.containers, actorName, appendActivity, pushToast]
+    [inventoryItems, state.issues, state.containers, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const confirmPendingIssue = useCallback(
     (issueId) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.ISSUE, 'confirm material issues')) {
+        return { ok: false, error: 'Permission required to confirm material issues.' }
+      }
       const issue = state.issues.find((i) => i.id === issueId)
       if (!issue || issue.status !== ISSUE_STATUS.PENDING) {
         return { ok: false, error: 'Issue request is not pending.' }
@@ -723,6 +841,7 @@ export function WarehouseProvider({ children }) {
         nextContainers = applied.containers
       }
 
+      const summary = `${issueId} confirmed: ${issue.issuedQty} ${issue.unit} to ${issue.department}.`
       setState((prev) => ({
         ...prev,
         issues: prev.issues.map((i) =>
@@ -738,13 +857,18 @@ export function WarehouseProvider({ children }) {
             : i
         ),
         containers: nextContainers,
-        activities: appendActivity(
-          prev.activities,
-          'Issue',
-          'Issue Confirmed',
-          `${issueId} confirmed: ${issue.issuedQty} ${issue.unit} to ${issue.department}.`
-        ),
+        activities: appendActivity(prev.activities, 'Issue', 'Issue Confirmed', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Issue',
+        recordId: issueId,
+        action: 'Issue Confirmed',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: ISSUE_STATUS.PENDING, after: ISSUE_STATUS.ISSUED }],
+        timestamp,
+      })
       pushToast({
         title: 'Material Issue Confirmed',
         message: `Inventory and container balances updated for ${issue.batchNumber}.`,
@@ -752,12 +876,16 @@ export function WarehouseProvider({ children }) {
       })
       return { ok: true }
     },
-    [state.issues, state.containers, inventoryItems, actorName, appendActivity, pushToast]
+    [state.issues, state.containers, inventoryItems, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const cancelPendingIssue = useCallback(
     (issueId) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.ISSUE, 'cancel material issues')) return
+      const target = state.issues.find((i) => i.id === issueId && i.status === ISSUE_STATUS.PENDING)
+      if (!target) return
       const timestamp = nowIso()
+      const summary = `Pending request ${issueId} cancelled.`
       setState((prev) => ({
         ...prev,
         issues: prev.issues.map((i) =>
@@ -765,25 +893,33 @@ export function WarehouseProvider({ children }) {
             ? { ...i, status: ISSUE_STATUS.CANCELLED, updatedAt: timestamp }
             : i
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Issue',
-          'Issue Cancelled',
-          `Pending request ${issueId} cancelled.`
-        ),
+        activities: appendActivity(prev.activities, 'Issue', 'Issue Cancelled', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Issue',
+        recordId: issueId,
+        action: 'Issue Cancelled',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: ISSUE_STATUS.PENDING, after: ISSUE_STATUS.CANCELLED }],
+        timestamp,
+      })
       pushToast({
         title: 'Issue Request Cancelled',
         message: `${issueId} cancelled.`,
         severity: 'info',
       })
     },
-    [appendActivity, pushToast]
+    [state.issues, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- MATERIAL RETURNS (HELD SEPARATELY — NEVER AUTO-RESTOCKED) ---
   const createMaterialReturn = useCallback(
     (payload) => {
+      if (!ensurePermission(WAREHOUSE_PERMISSIONS.RETURN, 'record material returns')) {
+        return { ok: false, error: 'Permission required to record material returns.' }
+      }
       const issue = state.issues.find(
         (i) => i.id === payload.issueId && i.status === ISSUE_STATUS.ISSUED
       )
@@ -825,16 +961,26 @@ export function WarehouseProvider({ children }) {
         status: RETURN_STATUS.AWAITING_ASSESSMENT,
       }
 
+      const summary = `${id}: ${qty} ${issue.unit} returned against ${issue.id}. NOT added to available stock.`
       setState((prev) => ({
         ...prev,
         returns: [created, ...prev.returns],
-        activities: appendActivity(
-          prev.activities,
-          'Return',
-          'Return Held for Assessment',
-          `${id}: ${qty} ${issue.unit} returned against ${issue.id}. NOT added to available stock.`
-        ),
+        activities: appendActivity(prev.activities, 'Return', 'Return Held for Assessment', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Warehouse',
+        entity: 'Return',
+        recordId: id,
+        action: 'Return Held for Assessment',
+        actor: actorName,
+        reason: created.reason,
+        summary,
+        changes: [
+          { field: 'status', before: '', after: RETURN_STATUS.AWAITING_ASSESSMENT },
+          { field: 'returnedQty', before: 0, after: qty },
+        ],
+        timestamp,
+      })
 
       addNotification({
         title: 'Material Return Awaiting Assessment',
@@ -845,19 +991,28 @@ export function WarehouseProvider({ children }) {
       })
       return { ok: true, record: created }
     },
-    [state.issues, state.returns, actorName, appendActivity, addNotification]
+    [state.issues, state.returns, actorName, appendActivity, addNotification, ensurePermission]
   )
 
   const resetAllWarehouseDemoData = useCallback(() => {
+    if (!ensurePermission(WAREHOUSE_PERMISSIONS.RESET_DEMO, 'reset Warehouse demo data')) return
     const fresh = resetWarehouseState()
     setState(fresh)
     setGateArrivals(getIncomingMaterialArrivals())
+    appendAuditEntry({
+      module: 'Warehouse',
+      entity: 'ModuleData',
+      recordId: 'warehouse',
+      action: 'Demo Data Reset',
+      actor: actorName,
+      summary: 'Warehouse demonstration records reset to defaults (Entry Gate & audit log preserved).',
+    })
     pushToast({
       title: 'Warehouse Demo Reset',
       message: 'Warehouse records reset. Entry Gate records were preserved.',
       severity: 'info',
     })
-  }, [pushToast])
+  }, [actorName, pushToast, ensurePermission])
 
   const value = useMemo(
     () => ({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { appendAuditEntry, diffRecordChanges } from '../../../core/audit/auditLogService'
 import { useAuth } from '../../../core/auth/useAuth'
 import { useNotifications } from '../../../core/notifications/useNotifications'
 import { usePermission } from '../../../core/permissions/usePermission'
@@ -37,25 +38,39 @@ export function EntryGateProvider({ children }) {
 
   const actorName = user?.name || 'Security Officer'
 
+  const ensurePermission = useCallback(
+    (permission, actionLabel) => {
+      if (can(permission)) return true
+      pushToast({
+        title: 'Permission Required',
+        message: `Your role cannot ${actionLabel}.`,
+        severity: 'danger',
+      })
+      return false
+    },
+    [can, pushToast]
+  )
+
+  // PURE helper — never triggers localStorage or audit side effects inside setState updaters.
   const appendActivity = useCallback(
-    (list, category, action, summary) =>
-      [
-        {
-          id: `eg-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: nowIso(),
-          category,
-          action,
-          summary,
-          actor: actorName,
-        },
-        ...list,
-      ].slice(0, 80),
+    (list, category, action, summary, timestamp = nowIso()) => [
+      {
+        id: `eg-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp,
+        category,
+        action,
+        summary,
+        actor: actorName,
+      },
+      ...list,
+    ],
     [actorName]
   )
 
   // --- VISITOR WORKFLOW ---
   const createVisitor = useCallback(
     (payload, submitForApproval = true) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.CREATE, 'register visitors')) return null
       const id = generateDemoId('VIS', state.visitors)
       const timestamp = nowIso()
       const created = {
@@ -83,16 +98,23 @@ export function EntryGateProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const action = submitForApproval ? 'Submitted for Approval' : 'Draft Saved'
+      const summary = `${created.name} (${created.company}) — ${created.department}.`
       setState((prev) => ({
         ...prev,
         visitors: [created, ...prev.visitors],
-        activities: appendActivity(
-          prev.activities,
-          'Visitor',
-          submitForApproval ? 'Submitted for Approval' : 'Draft Saved',
-          `${created.name} (${created.company}) — ${created.department}.`
-        ),
+        activities: appendActivity(prev.activities, 'Visitor', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Visitor',
+        recordId: created.id,
+        action,
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: '', after: created.status }],
+        timestamp,
+      })
 
       if (submitForApproval) {
         addNotification({
@@ -111,78 +133,95 @@ export function EntryGateProvider({ children }) {
       }
       return created
     },
-    [state.visitors, appendActivity, addNotification, pushToast]
+    [state.visitors, actorName, appendActivity, addNotification, pushToast, ensurePermission]
   )
 
   const updateVisitor = useCallback(
     (id, payload, submitForApproval = null) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'edit visitors')) return
+      const before = state.visitors.find((v) => v.id === id)
+      if (!before) return
+      const timestamp = nowIso()
+      const nextStatus =
+        submitForApproval === true ? VISITOR_STATUS.PENDING : before.status
+      const updated = {
+        ...before,
+        ...payload,
+        // Preserve immutable identity, approval, and timestamp fields.
+        id: before.id,
+        passNumber: before.passNumber,
+        expectedArrival: before.expectedArrival,
+        entryTime: before.entryTime,
+        exitTime: before.exitTime,
+        hostApprovalBy: before.hostApprovalBy,
+        hostApprovalAt: before.hostApprovalAt,
+        createdAt: before.createdAt,
+        status: nextStatus,
+        rejectionReason:
+          submitForApproval === true ? '' : before.rejectionReason,
+        updatedAt: timestamp,
+      }
+      const action = submitForApproval ? 'Resubmitted for Approval' : 'Visitor Updated'
+      const summary = `Updated visitor record ${id}.`
       setState((prev) => ({
         ...prev,
-        visitors: prev.visitors.map((visitor) => {
-          if (visitor.id !== id) return visitor
-          const nextStatus =
-            submitForApproval === true ? VISITOR_STATUS.PENDING : visitor.status
-          return {
-            ...visitor,
-            ...payload,
-            // Preserve immutable identity, approval, and timestamp fields.
-            id: visitor.id,
-            passNumber: visitor.passNumber,
-            expectedArrival: visitor.expectedArrival,
-            entryTime: visitor.entryTime,
-            exitTime: visitor.exitTime,
-            hostApprovalBy: visitor.hostApprovalBy,
-            hostApprovalAt: visitor.hostApprovalAt,
-            createdAt: visitor.createdAt,
-            status: nextStatus,
-            rejectionReason:
-              submitForApproval === true ? '' : visitor.rejectionReason,
-            updatedAt: nowIso(),
-          }
-        }),
-        activities: appendActivity(
-          prev.activities,
-          'Visitor',
-          submitForApproval ? 'Resubmitted for Approval' : 'Visitor Updated',
-          `Updated visitor record ${id}.`
-        ),
+        visitors: prev.visitors.map((visitor) => (visitor.id === id ? updated : visitor)),
+        activities: appendActivity(prev.activities, 'Visitor', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Visitor',
+        recordId: id,
+        action,
+        actor: actorName,
+        summary,
+        changes: diffRecordChanges(before, updated),
+        timestamp,
+      })
       pushToast({
         title: submitForApproval ? 'Submitted for Host Approval' : 'Visitor Updated',
         message: `Record ${id} saved successfully.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.visitors, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const approveVisitor = useCallback(
     (id) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.APPROVE, 'approve visitors')) return
+      const target = state.visitors.find((v) => v.id === id)
+      if (!target) return
       const timestamp = nowIso()
-      setState((prev) => {
-        const target = prev.visitors.find((v) => v.id === id)
-        if (!target) return prev
-        return {
-          ...prev,
-          visitors: prev.visitors.map((v) =>
-            v.id === id
-              ? {
-                  ...v,
-                  status: VISITOR_STATUS.APPROVED,
-                  hostApprovalBy: v.hostName || actorName,
-                  hostApprovalAt: timestamp,
-                  rejectionReason: '',
-                  updatedAt: timestamp,
-                }
-              : v
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Visitor',
-            'Host Approved',
-            `${target.name} approved by host ${target.hostName || actorName}.`
-          ),
-        }
+      const summary = `${target.name} approved by host ${target.hostName || actorName}.`
+      setState((prev) => ({
+        ...prev,
+        visitors: prev.visitors.map((v) =>
+          v.id === id
+            ? {
+                ...v,
+                status: VISITOR_STATUS.APPROVED,
+                hostApprovalBy: v.hostName || actorName,
+                hostApprovalAt: timestamp,
+                rejectionReason: '',
+                updatedAt: timestamp,
+              }
+            : v
+        ),
+        activities: appendActivity(prev.activities, 'Visitor', 'Host Approved', summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Visitor',
+        recordId: id,
+        action: 'Host Approved',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: VISITOR_STATUS.APPROVED },
+          { field: 'hostApprovalBy', before: target.hostApprovalBy || '', after: target.hostName || actorName },
+        ],
+        timestamp,
       })
       pushToast({
         title: 'Host Approval Recorded',
@@ -190,36 +229,46 @@ export function EntryGateProvider({ children }) {
         severity: 'success',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.visitors, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const rejectVisitor = useCallback(
     (id, reason) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.APPROVE, 'reject visitors')) return
+      const target = state.visitors.find((v) => v.id === id)
+      if (!target) return
+      const cleanReason = reason.trim()
       const timestamp = nowIso()
-      setState((prev) => {
-        const target = prev.visitors.find((v) => v.id === id)
-        if (!target) return prev
-        return {
-          ...prev,
-          visitors: prev.visitors.map((v) =>
-            v.id === id
-              ? {
-                  ...v,
-                  status: VISITOR_STATUS.REJECTED,
-                  hostApprovalBy: actorName,
-                  hostApprovalAt: timestamp,
-                  rejectionReason: reason.trim(),
-                  updatedAt: timestamp,
-                }
-              : v
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Visitor',
-            'Visitor Rejected',
-            `${target.name} rejected: ${reason.trim()}`
-          ),
-        }
+      const summary = `${target.name} rejected: ${cleanReason}`
+      setState((prev) => ({
+        ...prev,
+        visitors: prev.visitors.map((v) =>
+          v.id === id
+            ? {
+                ...v,
+                status: VISITOR_STATUS.REJECTED,
+                hostApprovalBy: actorName,
+                hostApprovalAt: timestamp,
+                rejectionReason: cleanReason,
+                updatedAt: timestamp,
+              }
+            : v
+        ),
+        activities: appendActivity(prev.activities, 'Visitor', 'Visitor Rejected', summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Visitor',
+        recordId: id,
+        action: 'Visitor Rejected',
+        actor: actorName,
+        reason: cleanReason,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: VISITOR_STATUS.REJECTED },
+          { field: 'rejectionReason', before: target.rejectionReason || '', after: cleanReason },
+        ],
+        timestamp,
       })
       pushToast({
         title: 'Visitor Request Rejected',
@@ -227,11 +276,12 @@ export function EntryGateProvider({ children }) {
         severity: 'warning',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.visitors, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const generateVisitorPass = useCallback(
     (visitorId) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'generate visitor passes')) return null
       const visitor = state.visitors.find((v) => v.id === visitorId)
       if (!visitor || visitor.status !== VISITOR_STATUS.APPROVED) return null
 
@@ -260,19 +310,25 @@ export function EntryGateProvider({ children }) {
         remarks: visitor.remarks || 'Issued at Main Gate after host approval.',
       }
 
+      const summary = `Issued ${passNumber} for ${visitor.name}.`
       setState((prev) => ({
         ...prev,
         visitors: prev.visitors.map((v) =>
           v.id === visitorId ? { ...v, passNumber, updatedAt: timestamp } : v
         ),
         gatePasses: [generatedPass, ...prev.gatePasses],
-        activities: appendActivity(
-          prev.activities,
-          'Gate Pass',
-          'Visitor Pass Generated',
-          `Issued ${passNumber} for ${visitor.name}.`
-        ),
+        activities: appendActivity(prev.activities, 'Gate Pass', 'Visitor Pass Generated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'GatePass',
+        recordId: passNumber,
+        action: 'Visitor Pass Generated',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'passNumber', before: '', after: passNumber }],
+        timestamp,
+      })
 
       pushToast({
         title: 'Visitor Pass Ready',
@@ -281,34 +337,42 @@ export function EntryGateProvider({ children }) {
       })
       return generatedPass
     },
-    [state.visitors, state.gatePasses, actorName, appendActivity, pushToast]
+    [state.visitors, state.gatePasses, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const checkInVisitor = useCallback(
     (id) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'check visitors in')) return
+      const visitor = state.visitors.find((v) => v.id === id)
+      if (!visitor) return
       const timestamp = nowIso()
-      setState((prev) => {
-        const visitor = prev.visitors.find((v) => v.id === id)
-        if (!visitor) return prev
-        return {
-          ...prev,
-          visitors: prev.visitors.map((v) =>
-            v.id === id
-              ? { ...v, status: VISITOR_STATUS.INSIDE, entryTime: timestamp, updatedAt: timestamp }
-              : v
-          ),
-          gatePasses: prev.gatePasses.map((p) =>
-            p.passNumber === visitor.passNumber
-              ? { ...p, entryTime: timestamp, status: GATE_PASS_STATUS.ACTIVE }
-              : p
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Visitor',
-            'Visitor Checked In',
-            `${visitor.name} entered premises.`
-          ),
-        }
+      const summary = `${visitor.name} entered premises.`
+      setState((prev) => ({
+        ...prev,
+        visitors: prev.visitors.map((v) =>
+          v.id === id
+            ? { ...v, status: VISITOR_STATUS.INSIDE, entryTime: timestamp, updatedAt: timestamp }
+            : v
+        ),
+        gatePasses: prev.gatePasses.map((p) =>
+          p.passNumber === visitor.passNumber
+            ? { ...p, entryTime: timestamp, status: GATE_PASS_STATUS.ACTIVE }
+            : p
+        ),
+        activities: appendActivity(prev.activities, 'Visitor', 'Visitor Checked In', summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Visitor',
+        recordId: id,
+        action: 'Visitor Checked In',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: visitor.status, after: VISITOR_STATUS.INSIDE },
+          { field: 'entryTime', before: visitor.entryTime || null, after: timestamp },
+        ],
+        timestamp,
       })
       pushToast({
         title: 'Visitor Checked In',
@@ -316,34 +380,42 @@ export function EntryGateProvider({ children }) {
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.visitors, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const checkOutVisitor = useCallback(
     (id) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'check visitors out')) return
+      const visitor = state.visitors.find((v) => v.id === id)
+      if (!visitor) return
       const timestamp = nowIso()
-      setState((prev) => {
-        const visitor = prev.visitors.find((v) => v.id === id)
-        if (!visitor) return prev
-        return {
-          ...prev,
-          visitors: prev.visitors.map((v) =>
-            v.id === id
-              ? { ...v, status: VISITOR_STATUS.CHECKED_OUT, exitTime: timestamp, updatedAt: timestamp }
-              : v
-          ),
-          gatePasses: prev.gatePasses.map((p) =>
-            p.passNumber === visitor.passNumber
-              ? { ...p, exitTime: timestamp, status: GATE_PASS_STATUS.CLOSED }
-              : p
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Visitor',
-            'Visitor Checked Out',
-            `${visitor.name} exited premises.`
-          ),
-        }
+      const summary = `${visitor.name} exited premises.`
+      setState((prev) => ({
+        ...prev,
+        visitors: prev.visitors.map((v) =>
+          v.id === id
+            ? { ...v, status: VISITOR_STATUS.CHECKED_OUT, exitTime: timestamp, updatedAt: timestamp }
+            : v
+        ),
+        gatePasses: prev.gatePasses.map((p) =>
+          p.passNumber === visitor.passNumber
+            ? { ...p, exitTime: timestamp, status: GATE_PASS_STATUS.CLOSED }
+            : p
+        ),
+        activities: appendActivity(prev.activities, 'Visitor', 'Visitor Checked Out', summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Visitor',
+        recordId: id,
+        action: 'Visitor Checked Out',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: visitor.status, after: VISITOR_STATUS.CHECKED_OUT },
+          { field: 'exitTime', before: visitor.exitTime || null, after: timestamp },
+        ],
+        timestamp,
       })
       pushToast({
         title: 'Visitor Checked Out',
@@ -351,12 +423,13 @@ export function EntryGateProvider({ children }) {
         severity: 'info',
       })
     },
-    [appendActivity, pushToast]
+    [state.visitors, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- VEHICLE WORKFLOW ---
   const createVehicle = useCallback(
     (payload) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.CREATE, 'register vehicles')) return null
       const id = generateDemoId('VEH', state.vehicles)
       const timestamp = nowIso()
       const created = {
@@ -386,16 +459,23 @@ export function EntryGateProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const action = `${created.direction} Vehicle Registered`
+      const summary = `${created.registrationNumber} (${created.company}) arrived.`
       setState((prev) => ({
         ...prev,
         vehicles: [created, ...prev.vehicles],
-        activities: appendActivity(
-          prev.activities,
-          'Vehicle',
-          `${created.direction} Vehicle Registered`,
-          `${created.registrationNumber} (${created.company}) arrived.`
-        ),
+        activities: appendActivity(prev.activities, 'Vehicle', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Vehicle',
+        recordId: created.id,
+        action,
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: '', after: created.status }],
+        timestamp,
+      })
       pushToast({
         title: 'Vehicle Registered',
         message: `${created.registrationNumber} logged as Pending Inspection.`,
@@ -403,112 +483,139 @@ export function EntryGateProvider({ children }) {
       })
       return created
     },
-    [state.vehicles, appendActivity, pushToast]
+    [state.vehicles, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const updateVehicle = useCallback(
     (id, payload) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'edit vehicles')) return
+      const before = state.vehicles.find((v) => v.id === id)
+      if (!before) return
+      const timestamp = nowIso()
+      const updated = {
+        ...before,
+        ...payload,
+        // Preserve immutable timestamps, inspection audit, and status.
+        id: before.id,
+        arrivalTime: before.arrivalTime,
+        departureTime: before.departureTime,
+        inspection: before.inspection,
+        inspectedBy: before.inspectedBy,
+        inspectedAt: before.inspectedAt,
+        status: before.status,
+        createdAt: before.createdAt,
+        registrationNumber: payload.registrationNumber
+          ? payload.registrationNumber.trim().toUpperCase()
+          : before.registrationNumber,
+        updatedAt: timestamp,
+      }
+      const summary = `Updated details for ${id}.`
       setState((prev) => ({
         ...prev,
-        vehicles: prev.vehicles.map((v) =>
-          v.id === id
-            ? {
-                ...v,
-                ...payload,
-                // Preserve immutable timestamps, inspection audit, and status.
-                id: v.id,
-                arrivalTime: v.arrivalTime,
-                departureTime: v.departureTime,
-                inspection: v.inspection,
-                inspectedBy: v.inspectedBy,
-                inspectedAt: v.inspectedAt,
-                status: v.status,
-                createdAt: v.createdAt,
-                registrationNumber: payload.registrationNumber
-                  ? payload.registrationNumber.trim().toUpperCase()
-                  : v.registrationNumber,
-                updatedAt: nowIso(),
-              }
-            : v
-        ),
-        activities: appendActivity(
-          prev.activities,
-          'Vehicle',
-          'Vehicle Updated',
-          `Updated details for ${id}.`
-        ),
+        vehicles: prev.vehicles.map((v) => (v.id === id ? updated : v)),
+        activities: appendActivity(prev.activities, 'Vehicle', 'Vehicle Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Vehicle',
+        recordId: id,
+        action: 'Vehicle Updated',
+        actor: actorName,
+        summary,
+        changes: diffRecordChanges(before, updated),
+        timestamp,
+      })
       pushToast({
         title: 'Vehicle Updated',
         message: `Changes saved for ${id}.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.vehicles, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const saveVehicleInspection = useCallback(
     (id, inspection, inspectionRemarks) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'inspect vehicles')) return
+      const before = state.vehicles.find((v) => v.id === id)
+      if (!before) return
       const timestamp = nowIso()
+      const nextStatus =
+        before.status === VEHICLE_STATUS.PENDING_INSPECTION
+          ? VEHICLE_STATUS.INSPECTED
+          : before.status
+      const cleanRemarks = inspectionRemarks?.trim() || ''
+      const summary = `Completed gate inspection checklist for ${id}.`
       setState((prev) => ({
         ...prev,
-        vehicles: prev.vehicles.map((v) => {
-          if (v.id !== id) return v
-          const nextStatus =
-            v.status === VEHICLE_STATUS.PENDING_INSPECTION
-              ? VEHICLE_STATUS.INSPECTED
-              : v.status
-          return {
-            ...v,
-            inspection,
-            inspectionRemarks: inspectionRemarks?.trim() || '',
-            inspectedBy: actorName,
-            inspectedAt: timestamp,
-            status: nextStatus,
-            updatedAt: timestamp,
-          }
-        }),
-        activities: appendActivity(
-          prev.activities,
-          'Vehicle',
-          'Inspection Recorded',
-          `Completed gate inspection checklist for ${id}.`
+        vehicles: prev.vehicles.map((v) =>
+          v.id === id
+            ? {
+                ...v,
+                inspection,
+                inspectionRemarks: cleanRemarks,
+                inspectedBy: actorName,
+                inspectedAt: timestamp,
+                status: nextStatus,
+                updatedAt: timestamp,
+              }
+            : v
         ),
+        activities: appendActivity(prev.activities, 'Vehicle', 'Inspection Recorded', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Vehicle',
+        recordId: id,
+        action: 'Inspection Recorded',
+        actor: actorName,
+        reason: cleanRemarks,
+        summary,
+        changes: diffRecordChanges(
+          { status: before.status, inspection: before.inspection, inspectionRemarks: before.inspectionRemarks },
+          { status: nextStatus, inspection, inspectionRemarks: cleanRemarks }
+        ),
+        timestamp,
+      })
       pushToast({
         title: 'Inspection Saved',
         message: 'Checklist results recorded and vehicle marked Inspected.',
         severity: 'success',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.vehicles, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const checkInVehicle = useCallback(
     (id) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'check vehicles in')) return
+      const target = state.vehicles.find((v) => v.id === id)
+      if (!target) return
       const timestamp = nowIso()
-      setState((prev) => {
-        const target = prev.vehicles.find((v) => v.id === id)
-        if (!target) return prev
-        return {
-          ...prev,
-          vehicles: prev.vehicles.map((v) =>
-            v.id === id
-              ? {
-                  ...v,
-                  status: VEHICLE_STATUS.INSIDE,
-                  arrivalTime: v.arrivalTime || timestamp,
-                  updatedAt: timestamp,
-                }
-              : v
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Vehicle',
-            'Vehicle Checked In',
-            `${target.registrationNumber} admitted into premises.`
-          ),
-        }
+      const summary = `${target.registrationNumber} admitted into premises.`
+      setState((prev) => ({
+        ...prev,
+        vehicles: prev.vehicles.map((v) =>
+          v.id === id
+            ? {
+                ...v,
+                status: VEHICLE_STATUS.INSIDE,
+                arrivalTime: v.arrivalTime || timestamp,
+                updatedAt: timestamp,
+              }
+            : v
+        ),
+        activities: appendActivity(prev.activities, 'Vehicle', 'Vehicle Checked In', summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Vehicle',
+        recordId: id,
+        action: 'Vehicle Checked In',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: target.status, after: VEHICLE_STATUS.INSIDE }],
+        timestamp,
       })
       pushToast({
         title: 'Vehicle Checked In',
@@ -516,34 +623,42 @@ export function EntryGateProvider({ children }) {
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.vehicles, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const checkOutVehicle = useCallback(
     (id) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'check vehicles out')) return
+      const target = state.vehicles.find((v) => v.id === id)
+      if (!target) return
       const timestamp = nowIso()
-      setState((prev) => {
-        const target = prev.vehicles.find((v) => v.id === id)
-        if (!target) return prev
-        return {
-          ...prev,
-          vehicles: prev.vehicles.map((v) =>
-            v.id === id
-              ? {
-                  ...v,
-                  status: VEHICLE_STATUS.CHECKED_OUT,
-                  departureTime: timestamp,
-                  updatedAt: timestamp,
-                }
-              : v
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Vehicle',
-            'Vehicle Checked Out',
-            `${target.registrationNumber} exited plant gate.`
-          ),
-        }
+      const summary = `${target.registrationNumber} exited plant gate.`
+      setState((prev) => ({
+        ...prev,
+        vehicles: prev.vehicles.map((v) =>
+          v.id === id
+            ? {
+                ...v,
+                status: VEHICLE_STATUS.CHECKED_OUT,
+                departureTime: timestamp,
+                updatedAt: timestamp,
+              }
+            : v
+        ),
+        activities: appendActivity(prev.activities, 'Vehicle', 'Vehicle Checked Out', summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Vehicle',
+        recordId: id,
+        action: 'Vehicle Checked Out',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: VEHICLE_STATUS.CHECKED_OUT },
+          { field: 'departureTime', before: target.departureTime || null, after: timestamp },
+        ],
+        timestamp,
       })
       pushToast({
         title: 'Vehicle Checked Out',
@@ -551,12 +666,13 @@ export function EntryGateProvider({ children }) {
         severity: 'info',
       })
     },
-    [appendActivity, pushToast]
+    [state.vehicles, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- MATERIAL MOVEMENT WORKFLOW ---
   const createMaterial = useCallback(
     (payload) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.CREATE, 'create material movements')) return null
       const id = generateDemoId('MAT', state.materials)
       const timestamp = nowIso()
       const isIncoming = payload.direction === MATERIAL_DIRECTIONS.INCOMING
@@ -593,18 +709,28 @@ export function EntryGateProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const action = isIncoming ? 'Incoming Material Logged' : 'Outgoing Dispatch Logged'
+      const summary = isIncoming
+        ? `${created.poNumber} from ${created.supplierName} (${created.packageCount}). Warehouse notified.`
+        : `${created.dispatchRef} for ${created.customerName} (${created.qaStatus === QA_STATUS.PENDING ? 'QA Pending' : 'Ready'}).`
       setState((prev) => ({
         ...prev,
         materials: [created, ...prev.materials],
-        activities: appendActivity(
-          prev.activities,
-          'Material',
-          isIncoming ? 'Incoming Material Logged' : 'Outgoing Dispatch Logged',
-          isIncoming
-            ? `${created.poNumber} from ${created.supplierName} (${created.packageCount}). Warehouse notified.`
-            : `${created.dispatchRef} for ${created.customerName} (${created.qaStatus === QA_STATUS.PENDING ? 'QA Pending' : 'Ready'}).`
-        ),
+        activities: appendActivity(prev.activities, 'Material', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Material',
+        recordId: created.id,
+        action,
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: '', after: created.status },
+          { field: 'qaStatus', before: '', after: created.qaStatus },
+        ],
+        timestamp,
+      })
 
       if (isIncoming) {
         addNotification({
@@ -632,114 +758,69 @@ export function EntryGateProvider({ children }) {
 
       return created
     },
-    [state.materials, appendActivity, addNotification, pushToast]
+    [state.materials, actorName, appendActivity, addNotification, pushToast, ensurePermission]
   )
 
   const updateMaterial = useCallback(
     (id, payload) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'edit material movements')) return
+      const before = state.materials.find((m) => m.id === id)
+      if (!before) return
+      const timestamp = nowIso()
+      const updated = {
+        ...before,
+        ...payload,
+        // Preserve immutable timestamps, QA approval audit, and status.
+        id: before.id,
+        direction: before.direction,
+        category: before.category,
+        arrivalTime: before.arrivalTime,
+        departureTime: before.departureTime,
+        qaStatus: before.qaStatus,
+        qaVerifiedBy: before.qaVerifiedBy,
+        qaVerifiedAt: before.qaVerifiedAt,
+        qaRejectionReason: before.qaRejectionReason,
+        status: before.status,
+        createdAt: before.createdAt,
+        vehicleNumber: payload.vehicleNumber
+          ? payload.vehicleNumber.trim().toUpperCase()
+          : before.vehicleNumber,
+        updatedAt: timestamp,
+      }
+      const summary = `Updated movement ${id}.`
       setState((prev) => ({
         ...prev,
-        materials: prev.materials.map((m) =>
-          m.id === id
-            ? {
-                ...m,
-                ...payload,
-                // Preserve immutable timestamps, QA approval audit, and status.
-                id: m.id,
-                direction: m.direction,
-                category: m.category,
-                arrivalTime: m.arrivalTime,
-                departureTime: m.departureTime,
-                qaStatus: m.qaStatus,
-                qaVerifiedBy: m.qaVerifiedBy,
-                qaVerifiedAt: m.qaVerifiedAt,
-                qaRejectionReason: m.qaRejectionReason,
-                status: m.status,
-                createdAt: m.createdAt,
-                vehicleNumber: payload.vehicleNumber
-                  ? payload.vehicleNumber.trim().toUpperCase()
-                  : m.vehicleNumber,
-                updatedAt: nowIso(),
-              }
-            : m
-        ),
-        activities: appendActivity(
-          prev.activities,
-          'Material',
-          'Material Record Updated',
-          `Updated movement ${id}.`
-        ),
+        materials: prev.materials.map((m) => (m.id === id ? updated : m)),
+        activities: appendActivity(prev.activities, 'Material', 'Material Record Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Material',
+        recordId: id,
+        action: 'Material Record Updated',
+        actor: actorName,
+        summary,
+        changes: diffRecordChanges(before, updated),
+        timestamp,
+      })
       pushToast({
         title: 'Material Movement Updated',
         message: `Saved changes to ${id}.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.materials, actorName, appendActivity, pushToast, ensurePermission]
   )
 
-  const recordMaterialQaDecision = useCallback(
-    (id, decision, reason = '') => {
-      if (!can(ENTRY_GATE_PERMISSIONS.QA_VERIFY)) {
-        pushToast({
-          title: 'QA Permission Required',
-          message: 'Only authorised QA personnel can approve or hold finished-goods dispatch.',
-          severity: 'danger',
-        })
-        return { ok: false, error: 'QA permission required.' }
-      }
-      const timestamp = nowIso()
-      const approved = decision === QA_STATUS.APPROVED
-      setState((prev) => {
-        const target = prev.materials.find((m) => m.id === id)
-        if (!target) return prev
-        return {
-          ...prev,
-          materials: prev.materials.map((m) =>
-            m.id === id
-              ? {
-                  ...m,
-                  qaStatus: approved ? QA_STATUS.APPROVED : QA_STATUS.REJECTED,
-                  qaVerifiedBy: actorName,
-                  qaVerifiedAt: timestamp,
-                  qaRejectionReason: approved ? '' : reason.trim(),
-                  status: approved
-                    ? MATERIAL_STATUS.READY_FOR_DISPATCH
-                    : MATERIAL_STATUS.QA_REJECTED,
-                  updatedAt: timestamp,
-                }
-              : m
-          ),
-          activities: appendActivity(
-            prev.activities,
-            'Material',
-            approved ? 'QA Approved Dispatch' : 'QA Held Dispatch',
-            approved
-              ? `${target.dispatchRef} cleared by QA (${actorName}).`
-              : `${target.dispatchRef} held by QA: ${reason.trim()}`
-          ),
-        }
-      })
-      addNotification({
-        title: approved
-          ? 'Dispatch QA Verification Approved'
-          : 'Dispatch Held by QA',
-        message: approved
-          ? `Outgoing record ${id} is cleared for gate dispatch by QA.`
-          : `Outgoing record ${id} held by QA: ${reason.trim()}`,
-        sourceModule: 'Quality Assurance (QA)',
-        targetDepartment: 'Security Office',
-        severity: approved ? 'success' : 'danger',
-      })
-      return { ok: true }
-    },
-    [can, actorName, appendActivity, addNotification, pushToast]
-  )
-
+  // Finished-goods QA dispatch clearance is managed exclusively via the QA module
+  // (QaProvider.decideEntryGateDispatch -> entryGateDispatchBridge.applyQaDispatchDecision).
   const advanceIncomingMaterial = useCallback(
     (id, nextStatus) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'process material movements')) return
+      const target = state.materials.find((m) => m.id === id)
+      if (!target) return
       const timestamp = nowIso()
+      const summary = `${id} marked ${nextStatus}.`
       setState((prev) => ({
         ...prev,
         materials: prev.materials.map((m) =>
@@ -753,24 +834,32 @@ export function EntryGateProvider({ children }) {
               }
             : m
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Material',
-          'Incoming Status Updated',
-          `${id} marked ${nextStatus}.`
-        ),
+        activities: appendActivity(prev.activities, 'Material', 'Incoming Status Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Material',
+        recordId: id,
+        action: 'Incoming Status Updated',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: target.status, after: nextStatus }],
+        timestamp,
+      })
       pushToast({
         title: 'Incoming Status Updated',
         message: `Record ${id} moved to ${nextStatus}.`,
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.materials, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const clearOutgoingDispatch = useCallback(
     (id) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'clear outgoing dispatches')) {
+        return { ok: false, error: 'Permission required to clear outgoing dispatches.' }
+      }
       const target = state.materials.find((m) => m.id === id)
       if (!target) return { ok: false, error: 'Record not found.' }
 
@@ -791,6 +880,7 @@ export function EntryGateProvider({ children }) {
       }
 
       const timestamp = nowIso()
+      const summary = `${target.dispatchRef} cleared for exit at Main Gate.`
       setState((prev) => ({
         ...prev,
         materials: prev.materials.map((m) =>
@@ -803,13 +893,21 @@ export function EntryGateProvider({ children }) {
               }
             : m
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Material',
-          'Dispatch Cleared',
-          `${target.dispatchRef} cleared for exit at Main Gate.`
-        ),
+        activities: appendActivity(prev.activities, 'Material', 'Dispatch Cleared', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'Dispatch',
+        recordId: id,
+        action: 'Dispatch Cleared',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: MATERIAL_STATUS.DISPATCHED },
+          { field: 'departureTime', before: target.departureTime || null, after: timestamp },
+        ],
+        timestamp,
+      })
       pushToast({
         title: 'Dispatch Cleared & Logged',
         message: `Exit timestamp recorded for ${target.dispatchRef}.`,
@@ -817,12 +915,13 @@ export function EntryGateProvider({ children }) {
       })
       return { ok: true }
     },
-    [state.materials, appendActivity, pushToast]
+    [state.materials, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- GATE PASSES WORKFLOW ---
   const createGatePass = useCallback(
     (payload) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.CREATE, 'create gate passes')) return null
       const passNumber = generateDemoId('GP', state.gatePasses)
       const timestamp = nowIso()
       const created = {
@@ -846,16 +945,23 @@ export function EntryGateProvider({ children }) {
         remarks: payload.remarks?.trim() || '',
       }
 
+      const action = `${created.passType} Pass Created`
+      const summary = `${passNumber} drafted for ${created.personName}.`
       setState((prev) => ({
         ...prev,
         gatePasses: [created, ...prev.gatePasses],
-        activities: appendActivity(
-          prev.activities,
-          'Gate Pass',
-          `${created.passType} Pass Created`,
-          `${passNumber} drafted for ${created.personName}.`
-        ),
+        activities: appendActivity(prev.activities, 'Gate Pass', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'GatePass',
+        recordId: passNumber,
+        action,
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: '', after: created.status }],
+        timestamp,
+      })
       pushToast({
         title: 'Gate Pass Created',
         message: `${created.passNumber} awaiting approval.`,
@@ -863,11 +969,16 @@ export function EntryGateProvider({ children }) {
       })
       return created
     },
-    [state.gatePasses, appendActivity, pushToast]
+    [state.gatePasses, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const approveGatePass = useCallback(
     (passNumber) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.APPROVE, 'approve gate passes')) return
+      const target = state.gatePasses.find((p) => p.passNumber === passNumber)
+      if (!target) return
+      const timestamp = nowIso()
+      const summary = `${passNumber} approved by ${actorName}.`
       setState((prev) => ({
         ...prev,
         gatePasses: prev.gatePasses.map((p) =>
@@ -880,24 +991,35 @@ export function EntryGateProvider({ children }) {
               }
             : p
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Gate Pass',
-          'Pass Approved',
-          `${passNumber} approved by ${actorName}.`
-        ),
+        activities: appendActivity(prev.activities, 'Gate Pass', 'Pass Approved', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'GatePass',
+        recordId: passNumber,
+        action: 'Pass Approved',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: target.status, after: GATE_PASS_STATUS.APPROVED }],
+        timestamp,
+      })
       pushToast({
         title: 'Gate Pass Approved',
         message: `${passNumber} is ready to print and use.`,
         severity: 'success',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.gatePasses, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const rejectGatePass = useCallback(
     (passNumber, reason) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.APPROVE, 'reject gate passes')) return
+      const target = state.gatePasses.find((p) => p.passNumber === passNumber)
+      if (!target) return
+      const cleanReason = reason.trim()
+      const timestamp = nowIso()
+      const summary = `${passNumber} rejected: ${cleanReason}`
       setState((prev) => ({
         ...prev,
         gatePasses: prev.gatePasses.map((p) =>
@@ -906,51 +1028,74 @@ export function EntryGateProvider({ children }) {
                 ...p,
                 status: GATE_PASS_STATUS.REJECTED,
                 approvedBy: actorName,
-                rejectionReason: reason.trim(),
+                rejectionReason: cleanReason,
               }
             : p
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Gate Pass',
-          'Pass Rejected',
-          `${passNumber} rejected: ${reason.trim()}`
-        ),
+        activities: appendActivity(prev.activities, 'Gate Pass', 'Pass Rejected', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'GatePass',
+        recordId: passNumber,
+        action: 'Pass Rejected',
+        actor: actorName,
+        reason: cleanReason,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: GATE_PASS_STATUS.REJECTED },
+          { field: 'rejectionReason', before: target.rejectionReason || '', after: cleanReason },
+        ],
+        timestamp,
+      })
       pushToast({
         title: 'Gate Pass Rejected',
         message: 'Reason recorded.',
         severity: 'warning',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.gatePasses, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const markGatePassMovement = useCallback(
     (passNumber, action) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'record gate pass check-in/out')) return
+      const target = state.gatePasses.find((p) => p.passNumber === passNumber)
+      if (!target) return
       const timestamp = nowIso()
-      setState((prev) => {
-        const target = prev.gatePasses.find((p) => p.passNumber === passNumber)
-        if (!target) return prev
-        const isEntry = action === 'in'
-        return {
-          ...prev,
-          gatePasses: prev.gatePasses.map((p) => {
-            if (p.passNumber !== passNumber) return p
-            return {
-              ...p,
-              entryTime: isEntry ? timestamp : p.entryTime,
-              exitTime: !isEntry ? timestamp : p.exitTime,
-              status: isEntry ? GATE_PASS_STATUS.ACTIVE : GATE_PASS_STATUS.CLOSED,
-            }
-          }),
-          activities: appendActivity(
-            prev.activities,
-            'Gate Pass',
-            isEntry ? 'Pass Checked In' : 'Pass Checked Out',
-            `${passNumber} (${target.personName}) marked ${isEntry ? 'inside' : 'checked out'}.`
-          ),
-        }
+      const isEntry = action === 'in'
+      const nextStatus = isEntry ? GATE_PASS_STATUS.ACTIVE : GATE_PASS_STATUS.CLOSED
+      const auditAction = isEntry ? 'Pass Checked In' : 'Pass Checked Out'
+      const summary = `${passNumber} (${target.personName}) marked ${isEntry ? 'inside' : 'checked out'}.`
+      setState((prev) => ({
+        ...prev,
+        gatePasses: prev.gatePasses.map((p) => {
+          if (p.passNumber !== passNumber) return p
+          return {
+            ...p,
+            entryTime: isEntry ? timestamp : p.entryTime,
+            exitTime: !isEntry ? timestamp : p.exitTime,
+            status: nextStatus,
+          }
+        }),
+        activities: appendActivity(prev.activities, 'Gate Pass', auditAction, summary, timestamp),
+      }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'GatePass',
+        recordId: passNumber,
+        action: auditAction,
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: target.status, after: nextStatus },
+          {
+            field: isEntry ? 'entryTime' : 'exitTime',
+            before: (isEntry ? target.entryTime : target.exitTime) || null,
+            after: timestamp,
+          },
+        ],
+        timestamp,
       })
       pushToast({
         title: action === 'in' ? 'Checked In' : 'Checked Out',
@@ -958,12 +1103,16 @@ export function EntryGateProvider({ children }) {
         severity: 'success',
       })
     },
-    [appendActivity, pushToast]
+    [state.gatePasses, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const markVendorHandedOff = useCallback(
     (passNumber) => {
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'record vendor handoffs')) return
+      const target = state.gatePasses.find((p) => p.passNumber === passNumber)
+      if (!target) return
       const timestamp = nowIso()
+      const summary = `${passNumber} handed off to host department.`
       setState((prev) => ({
         ...prev,
         gatePasses: prev.gatePasses.map((p) =>
@@ -971,31 +1120,45 @@ export function EntryGateProvider({ children }) {
             ? { ...p, handedOffAt: timestamp, handedOffBy: actorName }
             : p
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Gate Pass',
-          'Vendor Handed Off',
-          `${passNumber} handed off to host department.`
-        ),
+        activities: appendActivity(prev.activities, 'Gate Pass', 'Vendor Handed Off', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'Entry Gate',
+        entity: 'GatePass',
+        recordId: passNumber,
+        action: 'Vendor Handed Off',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'handedOffAt', before: target.handedOffAt || null, after: timestamp }],
+        timestamp,
+      })
       pushToast({
         title: 'Vendor Handoff Recorded',
         message: `Timestamp recorded for ${passNumber}.`,
         severity: 'success',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.gatePasses, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const resetAllDemoData = useCallback(() => {
+    if (!ensurePermission(ENTRY_GATE_PERMISSIONS.RESET_DEMO, 'reset Entry Gate demo data')) return
     const fresh = resetEntryGateState()
     setState(fresh)
+    appendAuditEntry({
+      module: 'Entry Gate',
+      entity: 'ModuleData',
+      recordId: 'entry-gate',
+      action: 'Demo Data Reset',
+      actor: actorName,
+      summary: 'Entry Gate demonstration records reset to defaults (audit log preserved).',
+    })
     pushToast({
       title: 'Demo Data Reset',
       message: 'Entry Gate demonstration records restored to initial defaults.',
       severity: 'info',
     })
-  }, [pushToast])
+  }, [actorName, pushToast, ensurePermission])
 
   const value = useMemo(
     () => ({
@@ -1014,7 +1177,6 @@ export function EntryGateProvider({ children }) {
       checkOutVehicle,
       createMaterial,
       updateMaterial,
-      recordMaterialQaDecision,
       advanceIncomingMaterial,
       clearOutgoingDispatch,
       createGatePass,
@@ -1040,7 +1202,6 @@ export function EntryGateProvider({ children }) {
       checkOutVehicle,
       createMaterial,
       updateMaterial,
-      recordMaterialQaDecision,
       advanceIncomingMaterial,
       clearOutgoingDispatch,
       createGatePass,

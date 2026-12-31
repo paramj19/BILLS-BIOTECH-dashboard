@@ -35,17 +35,17 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="flex items-start gap-3.5">
+      <div className="flex items-start gap-3">
         <div
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
             variant === 'danger'
               ? 'border-rose-300 bg-rose-50 text-rose-700'
               : 'border-blue-300 bg-blue-50 text-blue-700'
           }`}
         >
-          <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          <AlertTriangle className="h-5 w-5" aria-hidden="true" />
         </div>
-        <p className="text-[17.5px] leading-relaxed text-slate-800">{message}</p>
+        <p className="text-[14px] leading-relaxed text-slate-800">{message}</p>
       </div>
     </Modal>
   )

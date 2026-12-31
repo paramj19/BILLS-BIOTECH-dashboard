@@ -161,7 +161,11 @@ export function InOutRegisterPage() {
   }, [visitors, vehicles, materials, gatePasses, nowMs])
 
   const statusOptions = useMemo(() => {
-    const unique = new Set(unifiedEntries.map((item) => item.status))
+    const unique = new Set(
+      unifiedEntries
+        .map((item) => String(item.status || '').trim())
+        .filter((status) => status && status !== 'All')
+    )
     return ['All', ...unique]
   }, [unifiedEntries])
 
@@ -217,8 +221,8 @@ export function InOutRegisterPage() {
       header: 'Name / Vehicle / Material',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-bold text-slate-900">{row.subject}</div>
-          <div className="text-[15.5px] text-slate-600">
+          <div className="text-[13px] font-bold text-slate-900">{row.subject}</div>
+          <div className="text-[13px] text-slate-600">
             {row.organization} • {row.reference}
           </div>
         </div>
@@ -228,11 +232,11 @@ export function InOutRegisterPage() {
       key: 'times',
       header: 'Time & Stay',
       render: (row) => (
-        <div className="tabular-nums text-[16px] text-slate-700">
+        <div className="tabular-nums text-[13.5px] text-slate-700">
           <div>In: {formatTimeOnly(row.entryTime)}</div>
           <div>Out: {formatTimeOnly(row.exitTime)}</div>
           {row.duration && row.duration !== '—' && (
-            <div className="mt-0.5 text-[15.5px] font-bold text-blue-800">
+            <div className="mt-0.5 text-[13px] font-bold text-blue-800">
               Stay: {row.duration}
             </div>
           )}
@@ -261,7 +265,7 @@ export function InOutRegisterPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Entry Gate"
         title="In / Out Register"
@@ -283,20 +287,20 @@ export function InOutRegisterPage() {
         <div className="space-y-3 border-b border-slate-100 p-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
             <div className="relative xl:col-span-2">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, vehicle, PO, or batch..."
-                className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-10 text-[16px] text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+                className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
               />
             </div>
 
             <select
               value={movementType}
               onChange={(e) => setMovementType(e.target.value)}
-              className="min-h-[52px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[15.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
+              className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[13px] text-slate-800 focus:border-blue-600 focus:outline-none"
               aria-label="Filter by type"
             >
               {MOVEMENT_TYPES.map((t) => (
@@ -309,7 +313,7 @@ export function InOutRegisterPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-[52px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[15.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
+              className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[13px] text-slate-800 focus:border-blue-600 focus:outline-none"
               aria-label="Filter by status"
             >
               {statusOptions.map((st) => (
@@ -324,21 +328,21 @@ export function InOutRegisterPage() {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="min-h-[52px] min-w-[130px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2.5 text-[16px] text-slate-800 focus:border-blue-600 focus:outline-none"
+                className="min-h-[40px] min-w-[130px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2.5 text-[13.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
                 aria-label="From date"
               />
               <input
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="min-h-[52px] min-w-[130px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2.5 text-[16px] text-slate-800 focus:border-blue-600 focus:outline-none"
+                className="min-h-[40px] min-w-[130px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2.5 text-[13.5px] text-slate-800 focus:border-blue-600 focus:outline-none"
                 aria-label="To date"
               />
             </div>
           </div>
 
           {hasFilters && (
-            <div className="flex items-center justify-between text-[15.5px] text-slate-600">
+            <div className="flex items-center justify-between text-[13px] text-slate-600">
               <span>Showing {filteredEntries.length} of {unifiedEntries.length} entries</span>
               <button
                 type="button"

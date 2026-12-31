@@ -74,13 +74,13 @@ function MaterialReturnContent({ issuedRecords, existingReturns, onClose, onCrea
       }
     >
       {issuedRecords.length === 0 ? (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[15.5px] text-amber-950">
+        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[13px] text-amber-950">
           <AlertTriangle className="mt-0.5 h-5.5 w-5.5 shrink-0 text-amber-700" />
           <span>No issued material records are available to return yet.</span>
         </div>
       ) : (
         <form id="wh-return-form" onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-[16px] text-amber-950">
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-[13.5px] text-amber-950">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
             <span>
               Returned stock stays marked <strong>Awaiting Assessment</strong> until reviewed separately.
@@ -88,7 +88,7 @@ function MaterialReturnContent({ issuedRecords, existingReturns, onClose, onCrea
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-[15px] font-medium text-rose-800">
+            <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-[12.5px] font-medium text-rose-800">
               {error}
             </div>
           )}
@@ -109,15 +109,15 @@ function MaterialReturnContent({ issuedRecords, existingReturns, onClose, onCrea
           />
 
           {selectedIssue && (
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-[15px]">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-[12.5px]">
               <div>
-                <div className="text-[15.5px] font-bold text-slate-600 uppercase">Issued Qty</div>
+                <div className="text-[13px] font-bold text-slate-600 uppercase">Issued Qty</div>
                 <div className="font-bold text-slate-900">
                   {selectedIssue.issuedQty} {selectedIssue.unit}
                 </div>
               </div>
               <div>
-                <div className="text-[15.5px] font-bold text-slate-600 uppercase">Max Returnable</div>
+                <div className="text-[13px] font-bold text-slate-600 uppercase">Max Returnable</div>
                 <div className="font-bold text-blue-800">
                   {maxReturnable} {selectedIssue.unit}
                 </div>

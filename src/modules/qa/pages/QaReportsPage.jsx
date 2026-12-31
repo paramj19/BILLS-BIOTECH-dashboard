@@ -107,7 +107,7 @@ export function QaReportsPage() {
   }, [report.rows, search])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Assurance"
         title="QA Reports"
@@ -136,7 +136,7 @@ export function QaReportsPage() {
             key={t.id}
             type="button"
             onClick={() => setActiveTab(t.id)}
-            className={`min-h-[44px] cursor-pointer rounded-xl border px-4 py-2 text-[15.5px] font-semibold transition-colors ${
+            className={`min-h-[36px] cursor-pointer rounded-xl border px-4 py-2 text-[13px] font-semibold transition-colors ${
               activeTab === t.id
                 ? 'border-blue-700 bg-blue-700 text-white'
                 : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
@@ -151,13 +151,13 @@ export function QaReportsPage() {
         <CardHeader title={report.title} subtitle={`${filtered.length} record(s)`} />
         <div className="no-print border-b border-slate-200 p-4">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search records..."
-              className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-12 text-[17px] text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[14px] text-slate-950 focus:border-blue-700 focus:outline-none"
             />
           </div>
         </div>

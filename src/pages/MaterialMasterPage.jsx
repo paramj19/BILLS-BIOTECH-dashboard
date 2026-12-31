@@ -14,14 +14,17 @@ import {
   setMaterialActiveStatus,
   updateMaterial,
 } from '../core/materials/materialMasterService'
+import { useAuth } from '../core/auth/useAuth'
 import { useNotifications } from '../core/notifications/useNotifications'
 import { CORE_PERMISSIONS } from '../core/permissions/permissions'
 import { usePermission } from '../core/permissions/usePermission'
 
 export function MaterialMasterPage() {
+  const { user } = useAuth()
   const { can } = usePermission()
   const { pushToast } = useNotifications()
   const canManage = can(CORE_PERMISSIONS.MATERIALS_MANAGE)
+  const actorName = user?.name || 'Material Master'
 
   const [materials, setMaterials] = useState(() => listMaterials({ includeInactive: true }))
   const [search, setSearch] = useState('')
@@ -45,7 +48,9 @@ export function MaterialMasterPage() {
   }, [materials, search, showInactive])
 
   const handleSave = (payload) => {
-    const res = editing ? updateMaterial(editing.id, payload) : registerMaterial(payload)
+    const res = editing
+      ? updateMaterial(editing.id, { ...payload, actor: actorName })
+      : registerMaterial({ ...payload, actor: actorName })
     if (res.ok) {
       refresh()
       pushToast({
@@ -60,7 +65,7 @@ export function MaterialMasterPage() {
   }
 
   const handleToggleActive = (mat) => {
-    const res = setMaterialActiveStatus(mat.id, !mat.isActive)
+    const res = setMaterialActiveStatus(mat.id, !mat.isActive, actorName)
     if (res.ok) {
       refresh()
       pushToast({
@@ -72,7 +77,7 @@ export function MaterialMasterPage() {
   }
 
   const handleDelete = (mat) => {
-    const res = deleteMaterial(mat.id)
+    const res = deleteMaterial(mat.id, actorName)
     if (!res.ok) {
       pushToast({ title: 'Cannot Delete Material', message: res.error, severity: 'warning' })
       return
@@ -91,7 +96,7 @@ export function MaterialMasterPage() {
       header: 'Material Code',
       render: (row) => (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[16px] font-bold text-blue-800">{row.materialCode}</span>
+          <span className="font-mono text-[13.5px] font-bold text-blue-800">{row.materialCode}</span>
           {row.isProvisional && <StatusBadge tone="warning">Provisional</StatusBadge>}
         </div>
       ),
@@ -101,9 +106,9 @@ export function MaterialMasterPage() {
       header: 'Material Name & Description',
       render: (row) => (
         <div>
-          <div className="text-[16.5px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[13.5px] font-bold text-slate-950">{row.materialName}</div>
           {row.description && (
-            <div className="text-[14.5px] text-slate-600">{row.description}</div>
+            <div className="text-[12.5px] text-slate-600">{row.description}</div>
           )}
         </div>
       ),
@@ -112,9 +117,9 @@ export function MaterialMasterPage() {
       key: 'meta',
       header: 'Class / Category / Unit',
       render: (row) => (
-        <div className="text-[15.5px] text-slate-800">
+        <div className="text-[13px] text-slate-800">
           <div className="font-semibold">{row.category}</div>
-          <div className="text-[14.5px] text-slate-600">
+          <div className="text-[12.5px] text-slate-600">
             {row.materialClass} • {row.unit}
           </div>
         </div>
@@ -166,7 +171,7 @@ export function MaterialMasterPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Core Master Data"
         title="Material Master"
@@ -190,20 +195,20 @@ export function MaterialMasterPage() {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by material name, code, or category..."
-              className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-12 text-[17px] text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[14px] text-slate-950 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
           <button
             type="button"
             onClick={() => setShowInactive((p) => !p)}
-            className={`min-h-[44px] cursor-pointer rounded-xl border px-4 py-2 text-[15.5px] font-semibold transition-colors ${
+            className={`min-h-[36px] cursor-pointer rounded-xl border px-4 py-2 text-[13px] font-semibold transition-colors ${
               !showInactive
                 ? 'border-blue-700 bg-blue-700 text-white'
                 : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'

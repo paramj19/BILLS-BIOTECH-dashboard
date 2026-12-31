@@ -18,17 +18,17 @@
   --color-brand-700: #1e40af;
   --color-brand-800: #1e3a8a;
 
-  /* Global Readability Scale (Pass 2) */
-  --text-app-body: 18px;
-  --text-app-table: 17px;
-  --text-app-table-head: 16px;
-  --text-app-label: 17px;
-  --text-app-input: 18px;
-  --text-app-helper: 15.5px;
-  --text-app-badge: 15px;
-  --text-app-nav: 17px;
-  --text-app-section: 22px;
-  --text-app-page: 32px;
+  /* Global Enterprise Compact Scale */
+  --text-app-body: 14px;
+  --text-app-table: 14px;
+  --text-app-table-head: 12px;
+  --text-app-label: 13.5px;
+  --text-app-input: 14px;
+  --text-app-helper: 12.5px;
+  --text-app-badge: 12px;
+  --text-app-nav: 14px;
+  --text-app-section: 16px;
+  --text-app-page: 22px;
 }
 
 @layer base {
@@ -45,14 +45,14 @@
     margin: 0;
     min-height: 100vh;
     font-size: var(--text-app-body);
-    line-height: 1.55;
+    line-height: 1.45;
     background-color: #f1f5f9;
     color: var(--color-navy-900);
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {

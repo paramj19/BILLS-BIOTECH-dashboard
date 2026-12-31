@@ -12,11 +12,11 @@ export function StatusBadge({ children, tone = 'neutral', dot = false, className
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[15px] font-semibold whitespace-nowrap ${toneClass} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap ${toneClass} ${className}`}
     >
       {dot && (
         <span
-          className="h-2.5 w-2.5 rounded-full bg-current"
+          className="h-1.5 w-1.5 rounded-full bg-current"
           aria-hidden="true"
         />
       )}

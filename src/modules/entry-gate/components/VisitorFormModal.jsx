@@ -166,7 +166,7 @@ function VisitorFormContent({ initialData, onClose, onSave }) {
           <button
             type="button"
             onClick={() => handleChange('agencyVerified', !form.agencyVerified)}
-            className={`sm:col-span-2 flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+            className={`sm:col-span-2 flex min-h-[40px] cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
               form.agencyVerified
                 ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                 : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
@@ -177,7 +177,7 @@ function VisitorFormContent({ initialData, onClose, onSave }) {
             ) : (
               <Square className="h-6 w-6 shrink-0 text-slate-400" />
             )}
-            <span className="text-[16px] font-semibold">
+            <span className="text-[13.5px] font-semibold">
               Visitor agency / company cross-verified
             </span>
           </button>
@@ -187,7 +187,7 @@ function VisitorFormContent({ initialData, onClose, onSave }) {
           <button
             type="button"
             onClick={() => setShowOptional((prev) => !prev)}
-            className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-[16px] font-semibold text-slate-700"
+            className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-[13.5px] font-semibold text-slate-700"
           >
             <span>More Details (Optional: ID, Vehicle, Notes)</span>
             {showOptional ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}

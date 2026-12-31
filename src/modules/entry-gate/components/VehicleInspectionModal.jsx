@@ -40,7 +40,7 @@ function VehicleInspectionContent({ vehicle, onClose, onSave }) {
       }
     >
       <form id="vehicle-inspection-form" onSubmit={handleSubmit} className="space-y-5">
-        <p className="text-[16px] text-slate-600">
+        <p className="text-[13.5px] text-slate-600">
           Tap each item that passes the gate check:
         </p>
 
@@ -63,7 +63,7 @@ function VehicleInspectionContent({ vehicle, onClose, onSave }) {
                   ) : (
                     <Square className="h-6 w-6 shrink-0 text-slate-300" />
                   )}
-                  <span className="text-[15px] font-semibold">{item.label}</span>
+                  <span className="text-[12.5px] font-semibold">{item.label}</span>
                 </button>
               </li>
             )

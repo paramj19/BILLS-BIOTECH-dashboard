@@ -13,6 +13,14 @@ const suites = [
   'material_master_test.mjs',
   'qa_module_test.mjs',
   'four_module_e2e_audit.mjs',
+  'wave1_integrity_test.mjs',
+  'wave1_1_audit_integrity_test.mjs',
+  'hr_admin_permissions_test.mjs',
+  'wave1_2_qc_review_integrity_test.mjs',
+  'wave1_2_qa_coa_ui_test.mjs',
+  'qa_coa_finalisation_test.mjs',
+  'duplicate_react_key_test.mjs',
+  'wave1_final_m01_m02_test.mjs',
 ]
 
 const summary = []

@@ -108,7 +108,7 @@ function MaterialIssueContent({ approvedLots, defaultLotId, onClose, onCreate })
       }
     >
       {approvedLots.length === 0 ? (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[15.5px] text-amber-950">
+        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[13px] text-amber-950">
           <AlertTriangle className="mt-0.5 h-5.5 w-5.5 shrink-0 text-amber-700" />
           <span>
             There is currently no <strong>QC-approved stock</strong> available to issue. Approve a quarantined lot in <strong>QC Handover</strong> first.
@@ -117,7 +117,7 @@ function MaterialIssueContent({ approvedLots, defaultLotId, onClose, onCreate })
       ) : (
         <div className="space-y-4">
           {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-[15px] font-medium text-rose-800">
+            <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-[12.5px] font-medium text-rose-800">
               {error}
             </div>
           )}
@@ -158,13 +158,13 @@ function MaterialIssueContent({ approvedLots, defaultLotId, onClose, onCreate })
           )}
 
           {selectedLot && (
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-[15px]">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-[12.5px]">
               <div>
-                <div className="text-[15.5px] font-bold text-emerald-800 uppercase">Code</div>
+                <div className="text-[13px] font-bold text-emerald-800 uppercase">Code</div>
                 <div className="font-mono font-bold text-slate-900">{selectedLot.materialCode}</div>
               </div>
               <div>
-                <div className="text-[15.5px] font-bold text-emerald-800 uppercase">Available Stock</div>
+                <div className="text-[13px] font-bold text-emerald-800 uppercase">Available Stock</div>
                 <div className="font-bold text-emerald-900">
                   {selectedLot.availableQty} {selectedLot.unit}
                 </div>
@@ -227,7 +227,7 @@ function MaterialIssueContent({ approvedLots, defaultLotId, onClose, onCreate })
           <button
             type="button"
             onClick={() => setIpqaVerified((v) => !v)}
-            className={`flex min-h-[52px] w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+            className={`flex min-h-[40px] w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
               ipqaVerified
                 ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
                 : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
@@ -238,7 +238,7 @@ function MaterialIssueContent({ approvedLots, defaultLotId, onClose, onCreate })
             ) : (
               <Square className="h-6 w-6 shrink-0 text-slate-400" />
             )}
-            <span className="text-[16px] font-semibold">
+            <span className="text-[13.5px] font-semibold">
               IPQA / QA cross-verified issued quantity (dispensing witness)
             </span>
           </button>

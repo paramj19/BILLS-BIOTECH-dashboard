@@ -40,15 +40,15 @@ export function PendingReviewsPage() {
     {
       key: 'arNumber',
       header: 'A.R. Number',
-      render: (r) => <span className="font-mono text-[16px] font-bold text-blue-800">{r.arNumber || '—'}</span>,
+      render: (r) => <span className="font-mono text-[13.5px] font-bold text-blue-800">{r.arNumber || '—'}</span>,
     },
     {
       key: 'material',
       header: 'Material & Code',
       render: (r) => (
         <div>
-          <div className="text-[16.5px] font-bold text-slate-950">{r.materialName}</div>
-          <div className="font-mono text-[14.5px] text-slate-600">{r.materialCode}</div>
+          <div className="text-[13.5px] font-bold text-slate-950">{r.materialName}</div>
+          <div className="font-mono text-[12.5px] text-slate-600">{r.materialCode}</div>
         </div>
       ),
     },
@@ -64,7 +64,7 @@ export function PendingReviewsPage() {
     {
       key: 'date',
       header: 'Prepared',
-      render: (r) => <span className="tabular-nums text-[15px] text-slate-700">{formatDateTime(r.qcDecisionDate)}</span>,
+      render: (r) => <span className="tabular-nums text-[12.5px] text-slate-700">{formatDateTime(r.qcDecisionDate)}</span>,
     },
     {
       key: 'action',
@@ -83,15 +83,15 @@ export function PendingReviewsPage() {
     {
       key: 'ref',
       header: 'Dispatch Ref',
-      render: (r) => <span className="font-mono text-[16px] font-bold text-blue-800">{r.dispatchRef}</span>,
+      render: (r) => <span className="font-mono text-[13.5px] font-bold text-blue-800">{r.dispatchRef}</span>,
     },
     {
       key: 'customer',
       header: 'Customer & Product',
       render: (r) => (
         <div>
-          <div className="text-[16.5px] font-bold text-slate-950">{r.customerName}</div>
-          <div className="text-[14.5px] text-slate-600">{r.materialDescription}</div>
+          <div className="text-[13.5px] font-bold text-slate-950">{r.customerName}</div>
+          <div className="text-[12.5px] text-slate-600">{r.materialDescription}</div>
         </div>
       ),
     },
@@ -99,7 +99,7 @@ export function PendingReviewsPage() {
       key: 'vehicle',
       header: 'Vehicle & Qty',
       render: (r) => (
-        <div className="text-[15px]">
+        <div className="text-[12.5px]">
           <div className="font-mono font-semibold">{r.vehicleNumber}</div>
           <div className="text-slate-600">{r.quantityDetails}</div>
         </div>
@@ -122,7 +122,7 @@ export function PendingReviewsPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Assurance"
         title="Pending Reviews"

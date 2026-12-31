@@ -29,21 +29,21 @@ export function ContainerBalancesModal({ open, onClose, lot }) {
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 text-[15.5px] sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 text-[13px] sm:grid-cols-4">
           <div>
-            <div className="text-[13.5px] font-bold text-slate-600 uppercase">Total Containers</div>
+            <div className="text-[12px] font-bold text-slate-600 uppercase">Total Containers</div>
             <div className="font-bold text-slate-950">{containers.length}</div>
           </div>
           <div>
-            <div className="text-[13.5px] font-bold text-slate-600 uppercase">Open / Active</div>
+            <div className="text-[12px] font-bold text-slate-600 uppercase">Open / Active</div>
             <div className="font-bold text-emerald-800">{lot.openContainerCount ?? 0}</div>
           </div>
           <div>
-            <div className="text-[13.5px] font-bold text-slate-600 uppercase">Closed (Empty)</div>
+            <div className="text-[12px] font-bold text-slate-600 uppercase">Closed (Empty)</div>
             <div className="font-bold text-slate-700">{lot.closedContainerCount ?? 0}</div>
           </div>
           <div>
-            <div className="text-[13.5px] font-bold text-slate-600 uppercase">Balance Total</div>
+            <div className="text-[12px] font-bold text-slate-600 uppercase">Balance Total</div>
             <div className="font-bold text-blue-800">
               {lot.isApproved ? lot.availableQty : 0} {lot.unit}
             </div>
@@ -51,8 +51,8 @@ export function ContainerBalancesModal({ open, onClose, lot }) {
         </div>
 
         <div className="max-h-[420px] overflow-auto rounded-xl border border-slate-300">
-          <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
-            <thead className="sticky top-0 bg-slate-100 text-[14px] font-bold uppercase text-slate-700">
+          <table className="w-full min-w-[640px] border-collapse text-left text-[12.5px]">
+            <thead className="sticky top-0 bg-slate-100 text-[12px] font-bold uppercase text-slate-700">
               <tr>
                 <th className="border-b border-slate-300 px-3.5 py-2.5">Container ID</th>
                 <th className="border-b border-slate-300 px-3.5 py-2.5">#</th>
@@ -72,8 +72,8 @@ export function ContainerBalancesModal({ open, onClose, lot }) {
               ) : (
                 containers.map((c) => (
                   <tr key={c.id} className={c.status === 'Closed' ? 'bg-slate-50/70 opacity-75' : ''}>
-                    <td className="px-3.5 py-2.5 font-mono text-[14.5px] font-bold text-slate-900">{c.id}</td>
-                    <td className="px-3.5 py-2.5 font-mono text-[14.5px]">
+                    <td className="px-3.5 py-2.5 font-mono text-[12.5px] font-bold text-slate-900">{c.id}</td>
+                    <td className="px-3.5 py-2.5 font-mono text-[12.5px]">
                       {c.containerNo} of {c.totalContainers}
                     </td>
                     <td className="px-3.5 py-2.5 tabular-nums">
@@ -87,7 +87,7 @@ export function ContainerBalancesModal({ open, onClose, lot }) {
                         {c.status}
                       </StatusBadge>
                     </td>
-                    <td className="px-3.5 py-2.5 text-[14px] text-slate-700">
+                    <td className="px-3.5 py-2.5 text-[12px] text-slate-700">
                       <div>{c.storageLocation}</div>
                       {c.remarks && <div className="text-slate-500">{c.remarks}</div>}
                     </td>

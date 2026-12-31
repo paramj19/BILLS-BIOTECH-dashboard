@@ -4,23 +4,20 @@ import {
   AlertTriangle,
   ArrowDownToLine,
   ArrowUpFromLine,
-  Check,
   Lock,
   Plus,
   Search,
   Truck,
-  X,
 } from 'lucide-react'
 import { Button } from '../../../components/common/Button'
 import { Card } from '../../../components/common/Card'
 import { DataTable } from '../../../components/common/DataTable'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { StatusBadge } from '../../../components/common/StatusBadge'
-import { DetailDrawerModal } from '../components/DetailDrawerModal'
-import { MaterialFormModal } from '../components/MaterialFormModal'
-import { RejectionModal } from '../components/RejectionModal'
 import { usePermission } from '../../../core/permissions/usePermission'
 import { ENTRY_GATE_PERMISSIONS } from '../permissions'
+import { DetailDrawerModal } from '../components/DetailDrawerModal'
+import { MaterialFormModal } from '../components/MaterialFormModal'
 import { useEntryGate } from '../hooks/useEntryGate'
 import {
   MATERIAL_DIRECTIONS,
@@ -32,14 +29,14 @@ import {
 import { formatDateTime } from '../utils/formatters'
 
 export function MaterialMovementPage() {
-  const { can } = usePermission()
-  const canQaVerify = can(ENTRY_GATE_PERMISSIONS.QA_VERIFY)
   const [searchParams, setSearchParams] = useSearchParams()
+  const { can } = usePermission()
+  const canCreate = can(ENTRY_GATE_PERMISSIONS.CREATE)
+  const canEdit = can(ENTRY_GATE_PERMISSIONS.EDIT)
   const {
     materials,
     createMaterial,
     updateMaterial,
-    recordMaterialQaDecision,
     advanceIncomingMaterial,
     clearOutgoingDispatch,
   } = useEntryGate()
@@ -51,10 +48,9 @@ export function MaterialMovementPage() {
 
   const [activeTab, setActiveTab] = useState(initialTab)
   const [search, setSearch] = useState('')
-  const [formOpen, setFormOpen] = useState(() => searchParams.get('action') === 'new')
+  const [formOpen, setFormOpen] = useState(() => canCreate && searchParams.get('action') === 'new')
   const [editingMaterial, setEditingMaterial] = useState(null)
   const [detailMaterial, setDetailMaterial] = useState(null)
-  const [qaRejectTarget, setQaRejectTarget] = useState(null)
 
   useEffect(() => {
     if (searchParams.get('action') === 'new') {
@@ -97,8 +93,8 @@ export function MaterialMovementPage() {
       header: 'Supplier & PO',
       render: (row) => (
         <div>
-          <div className="text-[16px] font-bold text-slate-900">{row.supplierName}</div>
-          <div className="font-mono text-[15.5px] text-slate-600">{row.poNumber}</div>
+          <div className="text-[13.5px] font-bold text-slate-900">{row.supplierName}</div>
+          <div className="font-mono text-[13px] text-slate-600">{row.poNumber}</div>
         </div>
       ),
     },
@@ -107,8 +103,8 @@ export function MaterialMovementPage() {
       header: 'Material & Count',
       render: (row) => (
         <div>
-          <div className="text-[15.5px] font-medium text-slate-800">{row.materialDescription}</div>
-          <div className="text-[15.5px] text-slate-600">
+          <div className="text-[13px] font-medium text-slate-800">{row.materialDescription}</div>
+          <div className="text-[13px] text-slate-600">
             {row.packageCount} • <span className="font-mono">{row.vehicleNumber}</span>
           </div>
         </div>
@@ -129,7 +125,7 @@ export function MaterialMovementPage() {
       align: 'right',
       render: (row) => (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {row.status === MATERIAL_STATUS.REGISTERED && (
+          {canEdit && row.status === MATERIAL_STATUS.REGISTERED && (
             <Button
               variant="primary"
               size="sm"
@@ -138,7 +134,7 @@ export function MaterialMovementPage() {
               At Dock
             </Button>
           )}
-          {row.status === MATERIAL_STATUS.RECEIVED && (
+          {canEdit && row.status === MATERIAL_STATUS.RECEIVED && (
             <Button
               variant="primary"
               size="sm"
@@ -161,8 +157,8 @@ export function MaterialMovementPage() {
       header: 'Customer & Dispatch',
       render: (row) => (
         <div>
-          <div className="text-[16px] font-bold text-slate-900">{row.customerName}</div>
-          <div className="font-mono text-[15.5px] text-slate-600">
+          <div className="text-[13.5px] font-bold text-slate-900">{row.customerName}</div>
+          <div className="font-mono text-[13px] text-slate-600">
             {row.dispatchRef}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -173,10 +169,10 @@ export function MaterialMovementPage() {
       header: 'Vehicle & Qty',
       render: (row) => (
         <div>
-          <div className="font-mono text-[15.5px] font-semibold text-slate-800">
+          <div className="font-mono text-[13px] font-semibold text-slate-800">
             {row.vehicleNumber}
           </div>
-          <div className="text-[15.5px] text-slate-600">{row.quantityDetails}</div>
+          <div className="text-[13px] text-slate-600">{row.quantityDetails}</div>
         </div>
       ),
     },
@@ -200,33 +196,12 @@ export function MaterialMovementPage() {
 
         return (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {isFinishedGoods && !isDispatched && row.qaStatus !== QA_STATUS.APPROVED && canQaVerify && (
-              <>
-                <Button
-                  variant="success"
-                  size="sm"
-                  onClick={() => recordMaterialQaDecision(row.id, QA_STATUS.APPROVED)}
-                >
-                  <Check className="h-4 w-4" />
-                  QA OK (Demo)
-                </Button>
-                <Button
-                  variant="danger-outline"
-                  size="sm"
-                  onClick={() => setQaRejectTarget(row)}
-                >
-                  <X className="h-4 w-4" />
-                  Hold
-                </Button>
-              </>
-            )}
-
-            {!isDispatched && (
+            {!isDispatched && (qaBlocked || canEdit) && (
               <Button
                 variant={qaBlocked ? 'secondary' : 'primary'}
                 size="sm"
-                disabled={qaBlocked}
-                title={qaBlocked ? 'QA must approve finished goods first' : 'Clear truck exit'}
+                disabled={qaBlocked || !canEdit}
+                title={qaBlocked ? 'QA must approve finished goods in the QA module first' : 'Clear truck exit'}
                 onClick={() => clearOutgoingDispatch(row.id)}
               >
                 {qaBlocked ? <Lock className="h-4 w-4 text-amber-600" /> : <Truck className="h-4 w-4" />}
@@ -246,30 +221,34 @@ export function MaterialMovementPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Entry Gate"
         title="Material Movement"
         subtitle="Incoming deliveries alert Warehouse automatically. Outgoing finished goods stay locked until QA approves."
         actions={
-          <Button
-            size="lg"
-            onClick={() => {
-              setEditingMaterial(null)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="h-5 w-5" />
-            {activeTab === MATERIAL_DIRECTIONS.INCOMING ? 'New Incoming' : 'New Dispatch'}
-          </Button>
+          canCreate ? (
+            <Button
+              size="lg"
+              onClick={() => {
+                setEditingMaterial(null)
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="h-5 w-5" />
+              {activeTab === MATERIAL_DIRECTIONS.INCOMING ? 'New Incoming' : 'New Dispatch'}
+            </Button>
+          ) : (
+            <StatusBadge tone="neutral">Read-Only</StatusBadge>
+          )
         }
       />
 
       {activeTab === MATERIAL_DIRECTIONS.OUTGOING && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15.5px] font-medium text-amber-950">
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-950">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-700" />
           <span>
-            Finished goods cannot exit the gate until <strong>QA Check</strong> is marked <strong>Approved</strong>.
+            Finished goods cannot exit the gate until approved inside the <strong>QA module</strong> (<strong>Batch / Quality Release</strong>). Entry Gate cannot bypass QA approval.
           </span>
         </div>
       )}
@@ -280,7 +259,7 @@ export function MaterialMovementPage() {
             <button
               type="button"
               onClick={() => setActiveTab(MATERIAL_DIRECTIONS.INCOMING)}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-[16px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-[13.5px] font-semibold transition-colors ${
                 activeTab === MATERIAL_DIRECTIONS.INCOMING
                   ? 'bg-white text-blue-800 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -292,7 +271,7 @@ export function MaterialMovementPage() {
             <button
               type="button"
               onClick={() => setActiveTab(MATERIAL_DIRECTIONS.OUTGOING)}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-[16px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-[13.5px] font-semibold transition-colors ${
                 activeTab === MATERIAL_DIRECTIONS.OUTGOING
                   ? 'bg-white text-blue-800 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -304,7 +283,7 @@ export function MaterialMovementPage() {
           </div>
 
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
@@ -314,7 +293,7 @@ export function MaterialMovementPage() {
                   ? 'Search PO, supplier, or vehicle...'
                   : 'Search customer, batch, or vehicle...'
               }
-              className="min-h-[52px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-10 text-[16px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
             />
           </div>
         </div>
@@ -344,17 +323,6 @@ export function MaterialMovementPage() {
         }
       />
 
-      <RejectionModal
-        open={Boolean(qaRejectTarget)}
-        onClose={() => setQaRejectTarget(null)}
-        title={`QA Hold — ${qaRejectTarget?.dispatchRef ?? ''}`}
-        subtitle="Enter the reason for holding this dispatch."
-        confirmLabel="Confirm QA Hold"
-        onConfirm={(reason) =>
-          recordMaterialQaDecision(qaRejectTarget.id, QA_STATUS.REJECTED, reason)
-        }
-      />
-
       <DetailDrawerModal
         open={Boolean(detailMaterial)}
         onClose={() => setDetailMaterial(null)}
@@ -367,6 +335,7 @@ export function MaterialMovementPage() {
         badge={detailMaterial?.status}
         badgeTone={MATERIAL_STATUS_TONE[detailMaterial?.status] ?? 'neutral'}
         footerActions={
+          canEdit &&
           detailMaterial &&
           detailMaterial.status !== MATERIAL_STATUS.EXITED &&
           detailMaterial.status !== MATERIAL_STATUS.DISPATCHED && (
@@ -415,7 +384,7 @@ export function MaterialMovementPage() {
         }
         extraContent={
           detailMaterial?.qaRejectionReason && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[15.5px] text-rose-900">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-900">
               <div className="text-[12px] font-bold tracking-wide text-rose-700 uppercase">
                 QA Hold Reason
               </div>

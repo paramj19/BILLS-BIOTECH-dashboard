@@ -65,7 +65,7 @@ function MaterialMasterFormContent({ initialMaterial, initialName = '', onClose,
       }
     >
       <form id="material-master-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[15px] text-blue-950">
+        <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[12.5px] text-blue-950">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
           <span>
             {initialMaterial ? (
@@ -83,7 +83,7 @@ function MaterialMasterFormContent({ initialMaterial, initialName = '', onClose,
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[15.5px] font-medium text-rose-800">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}

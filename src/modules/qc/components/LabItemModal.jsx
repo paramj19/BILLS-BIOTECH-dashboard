@@ -67,7 +67,7 @@ function LabItemFormContent({ initialItem, onClose, onSave }) {
     >
       <form id="qc-lab-item-form" onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[15.5px] font-medium text-rose-800">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}

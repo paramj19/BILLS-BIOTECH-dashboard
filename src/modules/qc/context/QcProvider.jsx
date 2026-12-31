@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { appendAuditEntry, diffRecordChanges } from '../../../core/audit/auditLogService'
 import { useAuth } from '../../../core/auth/useAuth'
 import { useNotifications } from '../../../core/notifications/useNotifications'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { getQaCoaStatusForDecision } from '../../qa/services/qaReader'
+import { QC_PERMISSIONS } from '../permissions'
 import {
   getWarehouseQcHandovers,
   syncQcOutcomeToWarehouse,
@@ -16,6 +20,7 @@ import {
 } from '../utils/constants'
 import { generateQcId, nowIso } from '../utils/formatters'
 import {
+  evaluateTestEditLock,
   validateQcDecisionInput,
   validateSecondPersonReview,
 } from '../utils/qcRules'
@@ -29,6 +34,7 @@ import { QcContext } from './QcContext'
  */
 export function QcProvider({ children }) {
   const { user } = useAuth()
+  const { can } = usePermission()
   const { addNotification, pushToast } = useNotifications()
   const [state, setState] = useState(() => loadQcState())
   const [warehouseHandovers, setWarehouseHandovers] = useState(() =>
@@ -39,25 +45,38 @@ export function QcProvider({ children }) {
     saveQcState(state)
   }, [state])
 
+  const ensurePermission = useCallback(
+    (permission, actionLabel) => {
+      if (can(permission)) return true
+      pushToast({
+        title: 'Permission Required',
+        message: `Your role cannot ${actionLabel}.`,
+        severity: 'danger',
+      })
+      return false
+    },
+    [can, pushToast]
+  )
+
   const refreshWarehouseHandovers = useCallback(() => {
     setWarehouseHandovers(getWarehouseQcHandovers())
   }, [])
 
   const actorName = user?.name || 'QC Analyst'
 
+  // PURE helper — never triggers localStorage or audit side effects inside setState updaters.
   const appendActivity = useCallback(
-    (list, category, action, summary) =>
-      [
-        {
-          id: `qc-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: nowIso(),
-          category,
-          action,
-          summary,
-          actor: actorName,
-        },
-        ...list,
-      ].slice(0, 100),
+    (list, category, action, summary, timestamp = nowIso()) => [
+      {
+        id: `qc-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp,
+        category,
+        action,
+        summary,
+        actor: actorName,
+      },
+      ...list,
+    ],
     [actorName]
   )
 
@@ -76,6 +95,7 @@ export function QcProvider({ children }) {
   // --- TESTING REQUESTS ---
   const importWarehouseRequest = useCallback(
     (handover) => {
+      if (!ensurePermission(QC_PERMISSIONS.MANAGE_REQUESTS, 'receive QC requests')) return null
       const exists = state.testingRequests.some(
         (r) =>
           r.warehouseHandoverId === handover.warehouseHandoverId &&
@@ -143,16 +163,25 @@ export function QcProvider({ children }) {
         updatedAt: timestamp,
       }
 
+      const summary = `${created.arNumber} received from Warehouse handover ${handover.warehouseHandoverId}.`
       setState((prev) => ({
         ...prev,
         testingRequests: [created, ...prev.testingRequests],
-        activities: appendActivity(
-          prev.activities,
-          'Request',
-          'Request Received from Warehouse',
-          `${created.arNumber} received from Warehouse handover ${handover.warehouseHandoverId}.`
-        ),
+        activities: appendActivity(prev.activities, 'Request', 'Request Received from Warehouse', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'QcRequest',
+        recordId: created.id,
+        action: 'Request Received from Warehouse',
+        actor: actorName,
+        summary,
+        changes: [
+          { field: 'status', before: '', after: created.status },
+          { field: 'arNumber', before: '', after: created.arNumber },
+        ],
+        timestamp,
+      })
 
       pushToast({
         title: 'Testing Request Received',
@@ -161,14 +190,16 @@ export function QcProvider({ children }) {
       })
       return created
     },
-    [state.testingRequests, appendActivity, pushToast]
+    [state.testingRequests, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const acceptTestingRequest = useCallback(
     (requestId) => {
+      if (!ensurePermission(QC_PERMISSIONS.MANAGE_REQUESTS, 'accept QC requests')) return
       const req = state.testingRequests.find((r) => r.id === requestId)
       if (!req) return
       const timestamp = nowIso()
+      const summary = `${requestId} (${req.arNumber || req.batchNumber}) accepted by ${actorName}.`
 
       setState((prev) => ({
         ...prev,
@@ -183,13 +214,18 @@ export function QcProvider({ children }) {
               }
             : r
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Request',
-          'Request Accepted',
-          `${requestId} (${req.batchNumber}) accepted by ${actorName}.`
-        ),
+        activities: appendActivity(prev.activities, 'Request', 'Request Accepted', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'QcRequest',
+        recordId: requestId,
+        action: 'Request Accepted',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: req.status, after: REQUEST_STATUS.ACCEPTED }],
+        timestamp,
+      })
 
       syncQcOutcomeToWarehouse({
         warehouseHandoverId: req.warehouseHandoverId,
@@ -207,14 +243,17 @@ export function QcProvider({ children }) {
         severity: 'success',
       })
     },
-    [state.testingRequests, actorName, appendActivity, pushToast]
+    [state.testingRequests, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const rejectTestingRequest = useCallback(
     (requestId, reason) => {
+      if (!ensurePermission(QC_PERMISSIONS.MANAGE_REQUESTS, 'reject QC requests')) return
       const req = state.testingRequests.find((r) => r.id === requestId)
       if (!req) return
+      const cleanReason = reason.trim()
       const timestamp = nowIso()
+      const summary = `${requestId} rejected: ${cleanReason}`
 
       setState((prev) => ({
         ...prev,
@@ -225,18 +264,27 @@ export function QcProvider({ children }) {
                 status: REQUEST_STATUS.REQUEST_REJECTED,
                 acceptedBy: actorName,
                 acceptedAt: timestamp,
-                requestRejectionReason: reason.trim(),
+                requestRejectionReason: cleanReason,
                 updatedAt: timestamp,
               }
             : r
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Request',
-          'Request Rejected',
-          `${requestId} rejected: ${reason.trim()}`
-        ),
+        activities: appendActivity(prev.activities, 'Request', 'Request Rejected', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'QcRequest',
+        recordId: requestId,
+        action: 'Request Rejected',
+        actor: actorName,
+        reason: cleanReason,
+        summary,
+        changes: [
+          { field: 'status', before: req.status, after: REQUEST_STATUS.REQUEST_REJECTED },
+          { field: 'requestRejectionReason', before: req.requestRejectionReason || '', after: cleanReason },
+        ],
+        timestamp,
+      })
 
       syncQcOutcomeToWarehouse({
         warehouseHandoverId: req.warehouseHandoverId,
@@ -246,23 +294,24 @@ export function QcProvider({ children }) {
         arNumber: req.arNumber,
         outcomeStatus: 'Request Rejected',
         decidedBy: actorName,
-        rejectionReason: reason.trim(),
+        rejectionReason: cleanReason,
       })
 
       addNotification({
         title: 'QC Testing Request Rejected',
-        message: `${requestId} (${req.batchNumber}) returned to Warehouse: ${reason.trim()}`,
+        message: `${requestId} (${req.arNumber || req.batchNumber}) returned to Warehouse: ${cleanReason}`,
         sourceModule: 'Quality Control (QC)',
         targetDepartment: 'Warehouse',
         severity: 'warning',
       })
     },
-    [state.testingRequests, actorName, appendActivity, addNotification]
+    [state.testingRequests, actorName, appendActivity, addNotification, ensurePermission]
   )
 
   // --- SAMPLING MANAGEMENT ---
   const scheduleSampling = useCallback(
     (requestId, payload) => {
+      if (!ensurePermission(QC_PERMISSIONS.SAMPLING, 'schedule sampling')) return null
       const req = state.testingRequests.find((r) => r.id === requestId)
       if (!req) return null
 
@@ -298,6 +347,7 @@ export function QcProvider({ children }) {
         history: [{ status: SAMPLING_STATUS.SCHEDULED, at: timestamp, by: actorName }],
       }
 
+      const summary = `${id} scheduled for ${req.materialName} (${req.arNumber || req.batchNumber}).`
       setState((prev) => ({
         ...prev,
         samples: [created, ...prev.samples],
@@ -306,13 +356,22 @@ export function QcProvider({ children }) {
             ? { ...r, status: REQUEST_STATUS.SAMPLING_SCHEDULED, updatedAt: timestamp }
             : r
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Sampling',
-          'Sampling Scheduled',
-          `${id} scheduled for ${req.materialName} (${req.batchNumber}).`
-        ),
+        activities: appendActivity(prev.activities, 'Sampling', 'Sampling Scheduled', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'Sample',
+        recordId: id,
+        action: 'Sampling Scheduled',
+        actor: actorName,
+        reason: created.remarks,
+        summary,
+        changes: [
+          { field: 'status', before: '', after: SAMPLING_STATUS.SCHEDULED },
+          { field: 'sampleQty', before: null, after: created.sampleQty },
+        ],
+        timestamp,
+      })
 
       syncQcOutcomeToWarehouse({
         warehouseHandoverId: req.warehouseHandoverId,
@@ -331,15 +390,17 @@ export function QcProvider({ children }) {
       })
       return created
     },
-    [state.testingRequests, state.samples, actorName, appendActivity, pushToast]
+    [state.testingRequests, state.samples, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const updateSampleStatus = useCallback(
     (sampleId, nextStatus, extra = {}) => {
+      if (!ensurePermission(QC_PERMISSIONS.SAMPLING, 'update sampling status')) return
       const sample = state.samples.find((s) => s.id === sampleId)
       if (!sample) return
       const req = state.testingRequests.find((r) => r.id === sample.qcRequestId)
       const timestamp = nowIso()
+      const summary = `${sampleId} (${sample.arNumber || sample.batchNumber}) marked ${nextStatus}.`
 
       setState((prev) => ({
         ...prev,
@@ -378,13 +439,18 @@ export function QcProvider({ children }) {
               }
             : r
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Sampling',
-          nextStatus,
-          `${sampleId} (${sample.batchNumber}) marked ${nextStatus}.`
-        ),
+        activities: appendActivity(prev.activities, 'Sampling', nextStatus, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'Sample',
+        recordId: sampleId,
+        action: nextStatus,
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: sample.status, after: nextStatus }],
+        timestamp,
+      })
 
       if (req) {
         syncQcOutcomeToWarehouse({
@@ -404,14 +470,37 @@ export function QcProvider({ children }) {
         severity: 'success',
       })
     },
-    [state.samples, state.testingRequests, actorName, appendActivity, pushToast]
+    [state.samples, state.testingRequests, actorName, appendActivity, pushToast, ensurePermission]
+  )
+
+  const getTestLockState = useCallback(
+    (qcRequestId) => {
+      const req = state.testingRequests.find((r) => r.id === qcRequestId)
+      const relatedDecision = state.decisions.find((d) => d.qcRequestId === qcRequestId)
+      const qaCoaStatus = relatedDecision ? getQaCoaStatusForDecision(relatedDecision.id) : null
+      return evaluateTestEditLock({
+        request: req,
+        decisions: state.decisions,
+        qaCoaStatus,
+      })
+    },
+    [state.testingRequests, state.decisions]
   )
 
   // --- TESTING & RESULTS ---
   const createTestRecord = useCallback(
     (payload) => {
+      if (!ensurePermission(QC_PERMISSIONS.TESTING, 'record QC test results')) {
+        return { ok: false, error: 'Permission required to record QC test results.' }
+      }
       const sample = state.samples.find((s) => s.id === payload.sampleId)
-      if (!sample) return null
+      if (!sample) return { ok: false, error: 'Sample not found.' }
+
+      const lock = getTestLockState(sample.qcRequestId)
+      if (lock.locked) {
+        pushToast({ title: 'Test Entry Locked', message: lock.reason, severity: 'danger' })
+        return { ok: false, error: lock.reason }
+      }
 
       const id = generateQcId('TST', state.testRecords)
       const timestamp = nowIso()
@@ -430,6 +519,7 @@ export function QcProvider({ children }) {
       const created = {
         id,
         qcRequestId: sample.qcRequestId,
+        arNumber: sample.arNumber || '',
         sampleId: sample.id,
         materialName: sample.materialName,
         batchNumber: sample.batchNumber,
@@ -444,12 +534,14 @@ export function QcProvider({ children }) {
         attachmentName: payload.attachmentName?.trim() || '',
         causeTag,
         causeHistory: causeTag ? [causeTag] : [],
+        editHistory: [],
         status: payload.status || TEST_STATUS.IN_PROGRESS,
         updatedAt: timestamp,
       }
 
       const req = state.testingRequests.find((r) => r.id === sample.qcRequestId)
 
+      const summary = `${id}: ${created.testName} (${created.status}) for ${sample.arNumber || sample.batchNumber || sample.id}.`
       setState((prev) => ({
         ...prev,
         testRecords: [created, ...prev.testRecords],
@@ -461,13 +553,22 @@ export function QcProvider({ children }) {
             ? { ...r, status: REQUEST_STATUS.IN_TESTING, updatedAt: timestamp }
             : r
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Testing',
-          'Test Record Added',
-          `${id}: ${created.testName} (${created.status}) for ${sample.batchNumber}.`
-        ),
+        activities: appendActivity(prev.activities, 'Testing', 'Test Record Added', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'TestRecord',
+        recordId: id,
+        action: 'Test Record Added',
+        actor: actorName,
+        reason: created.remarks || '',
+        summary,
+        changes: [
+          { field: 'status', before: '', after: created.status },
+          { field: 'testName', before: '', after: created.testName },
+        ],
+        timestamp,
+      })
 
       if (req && ![REQUEST_STATUS.APPROVED, REQUEST_STATUS.REJECTED].includes(req.status)) {
         syncQcOutcomeToWarehouse({
@@ -486,64 +587,115 @@ export function QcProvider({ children }) {
         message: `${id} added to sample ${sample.id}.`,
         severity: 'success',
       })
-      return created
+      return { ok: true, record: created }
     },
-    [state.samples, state.testRecords, state.testingRequests, actorName, appendActivity, pushToast]
+    [state.samples, state.testRecords, state.testingRequests, getTestLockState, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const updateTestRecord = useCallback(
     (testId, payload) => {
+      if (!ensurePermission(QC_PERMISSIONS.TESTING, 'edit QC test results')) {
+        return { ok: false, error: 'Permission required to edit QC test results.' }
+      }
+      const existing = state.testRecords.find((t) => t.id === testId)
+      if (!existing) return { ok: false, error: 'Test record not found.' }
+
+      const lock = getTestLockState(existing.qcRequestId)
+      if (lock.locked) {
+        pushToast({ title: 'Edit Blocked', message: lock.reason, severity: 'danger' })
+        return { ok: false, error: lock.reason }
+      }
+
       const timestamp = nowIso()
+      const { editReason = '', ...fieldPayload } = payload || {}
+      const cleanReason = String(editReason || '').trim()
+
+      let nextCauseTag = existing.causeTag || null
+      let nextCauseHistory = Array.isArray(existing.causeHistory) ? existing.causeHistory : []
+      if (fieldPayload.causeTag && fieldPayload.causeTag.category) {
+        const incoming = {
+          category: fieldPayload.causeTag.category,
+          classification: fieldPayload.causeTag.classification || 'Suspected',
+          remarks: fieldPayload.causeTag.remarks?.trim() || '',
+          taggedBy: actorName,
+          taggedAt: timestamp,
+        }
+        const changed =
+          !nextCauseTag ||
+          nextCauseTag.category !== incoming.category ||
+          nextCauseTag.classification !== incoming.classification ||
+          nextCauseTag.remarks !== incoming.remarks
+        if (changed) {
+          nextCauseTag = incoming
+          nextCauseHistory = [incoming, ...nextCauseHistory]
+        }
+      }
+
+      const nextRecord = {
+        ...existing,
+        ...fieldPayload,
+        id: existing.id,
+        qcRequestId: existing.qcRequestId,
+        sampleId: existing.sampleId,
+        testDate: existing.testDate,
+        causeTag: nextCauseTag,
+        causeHistory: nextCauseHistory,
+        updatedAt: timestamp,
+      }
+
+      const changes = diffRecordChanges(existing, nextRecord, [
+        'track',
+        'testName',
+        'observation',
+        'result',
+        'unit',
+        'remarks',
+        'attachmentName',
+        'status',
+      ])
+
+      const nextEditHistory =
+        changes.length > 0
+          ? [
+              {
+                editedAt: timestamp,
+                editedBy: actorName,
+                reason: cleanReason,
+                changes,
+              },
+              ...(Array.isArray(existing.editHistory) ? existing.editHistory : []),
+            ]
+          : Array.isArray(existing.editHistory)
+          ? existing.editHistory
+          : []
+
+      nextRecord.editHistory = nextEditHistory
+
+      const summary = `${testId} updated (${nextRecord.status})${changes.length > 0 ? ` — ${changes.length} field(s) changed` : ''}.`
       setState((prev) => ({
         ...prev,
-        testRecords: prev.testRecords.map((t) => {
-          if (t.id !== testId) return t
-          let nextCauseTag = t.causeTag || null
-          let nextCauseHistory = Array.isArray(t.causeHistory) ? t.causeHistory : []
-          if (payload.causeTag && payload.causeTag.category) {
-            const incoming = {
-              category: payload.causeTag.category,
-              classification: payload.causeTag.classification || 'Suspected',
-              remarks: payload.causeTag.remarks?.trim() || '',
-              taggedBy: actorName,
-              taggedAt: timestamp,
-            }
-            const changed =
-              !nextCauseTag ||
-              nextCauseTag.category !== incoming.category ||
-              nextCauseTag.classification !== incoming.classification ||
-              nextCauseTag.remarks !== incoming.remarks
-            if (changed) {
-              nextCauseTag = incoming
-              nextCauseHistory = [incoming, ...nextCauseHistory]
-            }
-          }
-          return {
-            ...t,
-            ...payload,
-            id: t.id,
-            qcRequestId: t.qcRequestId,
-            sampleId: t.sampleId,
-            testDate: t.testDate,
-            causeTag: nextCauseTag,
-            causeHistory: nextCauseHistory,
-            updatedAt: timestamp,
-          }
-        }),
-        activities: appendActivity(
-          prev.activities,
-          'Testing',
-          'Test Record Updated',
-          `${testId} updated (${payload.status ?? 'Saved'}).`
-        ),
+        testRecords: prev.testRecords.map((t) => (t.id === testId ? nextRecord : t)),
+        activities: appendActivity(prev.activities, 'Testing', 'Test Record Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'TestRecord',
+        recordId: testId,
+        action: 'Test Record Updated',
+        actor: actorName,
+        reason: cleanReason,
+        summary,
+        changes,
+        timestamp,
+      })
       pushToast({
         title: 'Test Record Updated',
         message: `${testId} saved.`,
         severity: 'success',
       })
+      return { ok: true, changes }
     },
-    [actorName, appendActivity, pushToast]
+    [state.testRecords, getTestLockState, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- QC DECISIONS ---
@@ -557,6 +709,9 @@ export function QcProvider({ children }) {
       remarks = '',
       rejectionReason = '',
     }) => {
+      if (!ensurePermission(QC_PERMISSIONS.DECIDE, 'record QC decisions')) {
+        return { ok: false, error: 'Permission required to record QC decisions.' }
+      }
       const req = state.testingRequests.find((r) => r.id === qcRequestId)
       const relatedTests = state.testRecords.filter((t) => t.qcRequestId === qcRequestId)
 
@@ -645,6 +800,9 @@ export function QcProvider({ children }) {
         }
       }
 
+      const summary = followUpRequest
+        ? `${id}: ${req.arNumber || req.batchNumber} marked ${decision}. Follow-up ${followUpRequest.id} created.`
+        : `${id}: ${req.arNumber || req.batchNumber} marked ${decision}${decision === DECISION_OUTCOMES.APPROVED ? ` (${safeReleasedQty} ${req.unit})` : ''} — synced to Warehouse.`
       setState((prev) => ({
         ...prev,
         decisions: [createdDecision, ...prev.decisions],
@@ -656,15 +814,25 @@ export function QcProvider({ children }) {
               : r
           ),
         ],
-        activities: appendActivity(
-          prev.activities,
-          'Decision',
-          decision,
-          followUpRequest
-            ? `${id}: ${req.batchNumber} marked ${decision}. Follow-up ${followUpRequest.id} created.`
-            : `${id}: ${req.batchNumber} marked ${decision}${decision === DECISION_OUTCOMES.APPROVED ? ` (${safeReleasedQty} ${req.unit})` : ''} — synced to Warehouse.`
-        ),
+        activities: appendActivity(prev.activities, 'Decision', decision, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'QcDecision',
+        recordId: id,
+        action: decision,
+        actor: actorName,
+        reason: decision === DECISION_OUTCOMES.REJECTED ? rejectionReason.trim() : remarks.trim(),
+        summary,
+        changes: [
+          { field: 'status', before: req.status, after: reqStatusMap[decision] },
+          { field: 'decision', before: '', after: decision },
+          ...(decision === DECISION_OUTCOMES.APPROVED
+            ? [{ field: 'releasedQty', before: 0, after: safeReleasedQty }]
+            : []),
+        ],
+        timestamp,
+      })
 
       // Sync final outcome + A.R. + released qty + retest date immediately back into Warehouse!
       syncQcOutcomeToWarehouse({
@@ -703,16 +871,22 @@ export function QcProvider({ children }) {
 
       return { ok: true, decision: createdDecision, followUpRequest }
     },
-    [state.testingRequests, state.testRecords, state.samples, state.decisions, actorName, appendActivity, addNotification]
+    [state.testingRequests, state.testRecords, state.samples, state.decisions, actorName, appendActivity, addNotification, ensurePermission]
   )
 
   // --- SAMPLE RECEIPT CHECK (STEP 7) ---
   const recordSampleReceiptCheck = useCallback(
     (sampleId, checks, passed, reason = '') => {
+      if (!ensurePermission(QC_PERMISSIONS.SAMPLING, 'perform sample receipt checks')) return
       const sample = state.samples.find((s) => s.id === sampleId)
       if (!sample) return
       const timestamp = nowIso()
 
+      const cleanReason = reason.trim()
+      const action = passed ? 'Sample Receipt OK' : 'Re-sample Requested'
+      const summary = passed
+        ? `${sampleId} passed receipt check.`
+        : `${sampleId} rejected on receipt: ${cleanReason}`
       setState((prev) => ({
         ...prev,
         samples: prev.samples.map((s) =>
@@ -723,7 +897,7 @@ export function QcProvider({ children }) {
                 receiptStatus: passed ? 'Accepted' : 'Rejected — Re-sample Required',
                 receiptCheckedBy: actorName,
                 receiptCheckedAt: timestamp,
-                receiptRemarks: reason.trim(),
+                receiptRemarks: cleanReason,
                 status: passed ? s.status : SAMPLING_STATUS.SCHEDULED,
                 history: [
                   ...(s.history ?? []),
@@ -736,27 +910,57 @@ export function QcProvider({ children }) {
               }
             : s
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Sampling',
-          passed ? 'Sample Receipt OK' : 'Re-sample Requested',
-          passed
-            ? `${sampleId} passed receipt check.`
-            : `${sampleId} rejected on receipt: ${reason.trim()}`
-        ),
+        activities: appendActivity(prev.activities, 'Sampling', action, summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'Sample',
+        recordId: sampleId,
+        action,
+        actor: actorName,
+        reason: cleanReason,
+        summary,
+        changes: [
+          {
+            field: 'receiptStatus',
+            before: sample.receiptStatus || '',
+            after: passed ? 'Accepted' : 'Rejected — Re-sample Required',
+          },
+        ],
+        timestamp,
+      })
       pushToast({
         title: passed ? 'Sample Receipt Accepted' : 'Sample Returned for Re-sample',
-        message: passed ? `${sampleId} cleared for testing.` : reason.trim(),
+        message: passed ? `${sampleId} cleared for testing.` : cleanReason,
         severity: passed ? 'success' : 'warning',
       })
     },
-    [state.samples, actorName, appendActivity, pushToast]
+    [state.samples, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- SECOND-PERSON REVIEWER SIGN-OFF (INDEPENDENT REVIEW ENFORCED) ---
   const markRequestReviewed = useCallback(
     (qcRequestId, payload = {}) => {
+      if (!ensurePermission(QC_PERMISSIONS.DECIDE, 'sign second-person reviews')) {
+        return { ok: false, error: 'Permission required to sign second-person reviews.' }
+      }
+      const targetReq = state.testingRequests.find((r) => r.id === qcRequestId)
+      if (!targetReq) {
+        return { ok: false, error: 'QC Request not found.' }
+      }
+      const hasFinalDecision = state.decisions.some((d) => d.qcRequestId === qcRequestId)
+      const isClosedStatus = [
+        REQUEST_STATUS.APPROVED,
+        REQUEST_STATUS.REJECTED,
+        REQUEST_STATUS.ON_HOLD,
+        REQUEST_STATUS.FURTHER_TESTING,
+        REQUEST_STATUS.REQUEST_REJECTED,
+      ].includes(targetReq.status)
+      if (hasFinalDecision || isClosedStatus) {
+        const error = 'Second-person review cannot be added or modified after a final QC decision has been recorded.'
+        pushToast({ title: 'Review Locked', message: error, severity: 'danger' })
+        return { ok: false, error }
+      }
       const relatedTests = state.testRecords.filter((t) => t.qcRequestId === qcRequestId)
       const reviewerName =
         typeof payload === 'object' && payload.reviewerName ? payload.reviewerName : actorName
@@ -777,11 +981,13 @@ export function QcProvider({ children }) {
       }
 
       const timestamp = nowIso()
+      const cleanRemark = reviewRemark.trim()
       const reviewEntry = {
         reviewedBy: check.reviewer,
         reviewedAt: timestamp,
-        reviewRemark: reviewRemark.trim(),
+        reviewRemark: cleanRemark,
       }
+      const summary = `${qcRequestId} verified by independent reviewer ${check.reviewer}.`
 
       setState((prev) => ({
         ...prev,
@@ -791,19 +997,27 @@ export function QcProvider({ children }) {
                 ...r,
                 reviewedBy: check.reviewer,
                 reviewedAt: timestamp,
-                reviewRemark: reviewRemark.trim(),
+                reviewRemark: cleanRemark,
                 reviewHistory: [reviewEntry, ...(Array.isArray(r.reviewHistory) ? r.reviewHistory : [])],
                 updatedAt: timestamp,
               }
             : r
         ),
-        activities: appendActivity(
-          prev.activities,
-          'Testing',
-          'Second-Person Reviewed',
-          `${qcRequestId} verified by independent reviewer ${check.reviewer}.`
-        ),
+        activities: appendActivity(prev.activities, 'Testing', 'Second-Person Reviewed', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'QcRequest',
+        recordId: qcRequestId,
+        action: 'Second-Person Reviewed',
+        actor: check.reviewer,
+        reason: cleanRemark,
+        summary,
+        changes: [
+          { field: 'reviewedBy', before: targetReq?.reviewedBy || '', after: check.reviewer },
+        ],
+        timestamp,
+      })
       pushToast({
         title: 'Second-Person Review Signed',
         message: `${check.reviewer} signed review for ${qcRequestId}.`,
@@ -811,12 +1025,15 @@ export function QcProvider({ children }) {
       })
       return { ok: true, entry: reviewEntry }
     },
-    [state.testRecords, actorName, appendActivity, pushToast]
+    [state.testingRequests, state.decisions, state.testRecords, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- REAGENTS, REFERENCE STANDARDS & GLASSWARE TRACKING (DEMO) ---
   const addLabItem = useCallback(
     (payload) => {
+      if (!ensurePermission(QC_PERMISSIONS.TESTING, 'add lab items')) {
+        return { ok: false, error: 'Permission required to add lab items.' }
+      }
       if (!payload.itemName?.trim() || !payload.referenceNo?.trim()) {
         return { ok: false, error: 'Item name and reference number are required.' }
       }
@@ -835,45 +1052,60 @@ export function QcProvider({ children }) {
         remarks: payload.remarks?.trim() || '',
         updatedAt: timestamp,
       }
+      const summary = `${id}: ${item.itemName} (${item.itemType}).`
       setState((prev) => ({
         ...prev,
         labItems: [item, ...(prev.labItems ?? [])],
-        activities: appendActivity(
-          prev.activities,
-          'Lab Item',
-          'Lab Item Added',
-          `${id}: ${item.itemName} (${item.itemType}).`
-        ),
+        activities: appendActivity(prev.activities, 'Lab Item', 'Lab Item Added', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'LabItem',
+        recordId: id,
+        action: 'Lab Item Added',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'status', before: '', after: item.status }],
+        timestamp,
+      })
       pushToast({ title: 'Lab Item Saved', message: `${item.itemName} added.`, severity: 'success' })
       return { ok: true, item }
     },
-    [state.labItems, actorName, appendActivity, pushToast]
+    [state.labItems, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const updateLabItem = useCallback(
     (itemId, payload) => {
+      if (!ensurePermission(QC_PERMISSIONS.TESTING, 'update lab items')) return
+      const before = (state.labItems ?? []).find((item) => item.id === itemId)
+      if (!before) return
       const timestamp = nowIso()
+      const updated = { ...before, ...payload, id: before.id, updatedAt: timestamp }
+      const summary = `${itemId} updated (${payload.status || 'Edited'}).`
       setState((prev) => ({
         ...prev,
-        labItems: (prev.labItems ?? []).map((item) =>
-          item.id === itemId ? { ...item, ...payload, id: item.id, updatedAt: timestamp } : item
-        ),
-        activities: appendActivity(
-          prev.activities,
-          'Lab Item',
-          'Lab Item Updated',
-          `${itemId} updated (${payload.status || 'Edited'}).`
-        ),
+        labItems: (prev.labItems ?? []).map((item) => (item.id === itemId ? updated : item)),
+        activities: appendActivity(prev.activities, 'Lab Item', 'Lab Item Updated', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'LabItem',
+        recordId: itemId,
+        action: 'Lab Item Updated',
+        actor: actorName,
+        summary,
+        changes: diffRecordChanges(before, updated),
+        timestamp,
+      })
       pushToast({ title: 'Lab Item Updated', message: `${itemId} saved.`, severity: 'success' })
     },
-    [appendActivity, pushToast]
+    [state.labItems, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   // --- INSTRUMENT ACQUIRE / DE-ACQUIRE LOG (DEMO) ---
   const acquireInstrument = useCallback(
     (instrumentId, sampleRef = '') => {
+      if (!ensurePermission(QC_PERMISSIONS.TESTING, 'acquire instruments')) return false
       const logs = state.instrumentLogs ?? []
       const active = logs.find((l) => l.instrumentId === instrumentId && !l.releasedAt)
       if (active) {
@@ -894,16 +1126,22 @@ export function QcProvider({ children }) {
         releasedAt: null,
         durationMins: null,
       }
+      const summary = `${instrumentId} acquired by ${actorName}.`
       setState((prev) => ({
         ...prev,
         instrumentLogs: [entry, ...(prev.instrumentLogs ?? [])],
-        activities: appendActivity(
-          prev.activities,
-          'Instrument',
-          'Instrument Acquired',
-          `${instrumentId} acquired by ${actorName}.`
-        ),
+        activities: appendActivity(prev.activities, 'Instrument', 'Instrument Acquired', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'Instrument',
+        recordId: instrumentId,
+        action: 'Instrument Acquired',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'acquiredBy', before: '', after: actorName }],
+        timestamp,
+      })
       pushToast({
         title: 'Instrument Acquired',
         message: `${instrumentId} locked to ${actorName}.`,
@@ -911,12 +1149,15 @@ export function QcProvider({ children }) {
       })
       return true
     },
-    [state.instrumentLogs, actorName, appendActivity, pushToast]
+    [state.instrumentLogs, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const releaseInstrument = useCallback(
     (instrumentId) => {
+      if (!ensurePermission(QC_PERMISSIONS.TESTING, 'release instruments')) return
+      const active = (state.instrumentLogs ?? []).find((l) => l.instrumentId === instrumentId && !l.releasedAt)
       const timestamp = nowIso()
+      const summary = `${instrumentId} de-acquired by ${actorName}.`
       setState((prev) => ({
         ...prev,
         instrumentLogs: (prev.instrumentLogs ?? []).map((l) => {
@@ -927,32 +1168,46 @@ export function QcProvider({ children }) {
           )
           return { ...l, releasedAt: timestamp, durationMins: mins }
         }),
-        activities: appendActivity(
-          prev.activities,
-          'Instrument',
-          'Instrument Released',
-          `${instrumentId} de-acquired by ${actorName}.`
-        ),
+        activities: appendActivity(prev.activities, 'Instrument', 'Instrument Released', summary, timestamp),
       }))
+      appendAuditEntry({
+        module: 'QC',
+        entity: 'Instrument',
+        recordId: instrumentId,
+        action: 'Instrument Released',
+        actor: actorName,
+        summary,
+        changes: [{ field: 'acquiredBy', before: active?.analyst || '', after: '' }],
+        timestamp,
+      })
       pushToast({
         title: 'Instrument Released',
         message: `${instrumentId} is now free for other analysts.`,
         severity: 'info',
       })
     },
-    [actorName, appendActivity, pushToast]
+    [state.instrumentLogs, actorName, appendActivity, pushToast, ensurePermission]
   )
 
   const resetAllQcDemoData = useCallback(() => {
+    if (!ensurePermission(QC_PERMISSIONS.RESET_DEMO, 'reset QC demo data')) return
     const fresh = resetQcState()
     setState(fresh)
     setWarehouseHandovers(getWarehouseQcHandovers())
+    appendAuditEntry({
+      module: 'QC',
+      entity: 'ModuleData',
+      recordId: 'qc',
+      action: 'Demo Data Reset',
+      actor: actorName,
+      summary: 'QC demonstration records reset to defaults (Warehouse, Entry Gate & audit log preserved).',
+    })
     pushToast({
       title: 'QC Demo Reset',
       message: 'QC records reset. Warehouse and Entry Gate data were preserved.',
       severity: 'info',
     })
-  }, [pushToast])
+  }, [actorName, pushToast, ensurePermission])
 
   const value = useMemo(
     () => ({
@@ -967,6 +1222,7 @@ export function QcProvider({ children }) {
       scheduleSampling,
       updateSampleStatus,
       recordSampleReceiptCheck,
+      getTestLockState,
       createTestRecord,
       updateTestRecord,
       markRequestReviewed,
@@ -987,6 +1243,7 @@ export function QcProvider({ children }) {
       scheduleSampling,
       updateSampleStatus,
       recordSampleReceiptCheck,
+      getTestLockState,
       createTestRecord,
       updateTestRecord,
       markRequestReviewed,

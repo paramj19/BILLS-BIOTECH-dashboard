@@ -35,7 +35,7 @@ export function QaDashboardPage() {
   const pendingDispatches = dispatches.filter((d) => d.qaStatus === 'Pending')
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Assurance"
         badges={<StatusBadge tone="info" dot>Active Module</StatusBadge>}
@@ -56,12 +56,12 @@ export function QaDashboardPage() {
         <button
           type="button"
           onClick={() => navigate('/qa/pending')}
-          className="flex min-h-[82px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-blue-700 bg-blue-700 px-5 py-4 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
+          className="flex min-h-[68px] cursor-pointer items-center gap-3 rounded-xl border-2 border-blue-700 bg-blue-700 px-4 py-2.5 text-left text-white shadow-sm transition-colors hover:bg-blue-800"
         >
           <Clock className="h-7 w-7 shrink-0" />
           <div>
-            <div className="text-[18px] font-bold">Pending Reviews</div>
-            <div className="text-[15px] text-blue-100">
+            <div className="text-[14.5px] font-bold">Pending Reviews</div>
+            <div className="text-[12.5px] text-blue-100">
               {pendingCoas.length + pendingDispatches.length} items waiting
             </div>
           </div>
@@ -70,24 +70,24 @@ export function QaDashboardPage() {
         <button
           type="button"
           onClick={() => navigate('/qa/coa-review')}
-          className="flex min-h-[82px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-slate-300 bg-white px-5 py-4 text-left text-slate-950 transition-colors hover:border-blue-600 hover:bg-blue-50/40"
+          className="flex min-h-[68px] cursor-pointer items-center gap-3 rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-left text-slate-950 transition-colors hover:border-blue-600 hover:bg-blue-50/40"
         >
           <FileCheck2 className="h-7 w-7 shrink-0 text-blue-700" />
           <div>
-            <div className="text-[18px] font-bold">COA Review</div>
-            <div className="text-[15px] text-slate-600">{coaQueue.length} total COAs</div>
+            <div className="text-[14.5px] font-bold">COA Review</div>
+            <div className="text-[12.5px] text-slate-600">{coaQueue.length} total COAs</div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/qa/release')}
-          className="flex min-h-[82px] cursor-pointer items-center gap-4 rounded-2xl border-2 border-slate-300 bg-white px-5 py-4 text-left text-slate-950 transition-colors hover:border-blue-600 hover:bg-blue-50/40"
+          className="flex min-h-[68px] cursor-pointer items-center gap-3 rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-left text-slate-950 transition-colors hover:border-blue-600 hover:bg-blue-50/40"
         >
           <ShieldCheck className="h-7 w-7 shrink-0 text-emerald-700" />
           <div>
-            <div className="text-[18px] font-bold">Quality Release</div>
-            <div className="text-[15px] text-slate-600">{readyForRelease.length} ready now</div>
+            <div className="text-[14.5px] font-bold">Quality Release</div>
+            <div className="text-[12.5px] text-slate-600">{readyForRelease.length} ready now</div>
           </div>
         </button>
       </section>
@@ -124,7 +124,7 @@ export function QaDashboardPage() {
         />
       </section>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader
             title="Action Needed"
@@ -137,31 +137,31 @@ export function QaDashboardPage() {
           />
           <CardContent className="p-0">
             {pendingCoas.length === 0 && pendingDispatches.length === 0 ? (
-              <p className="px-6 py-10 text-center text-[16px] text-slate-600">
+              <p className="px-4 py-7 text-center text-[13.5px] text-slate-600">
                 No pending QA reviews right now.
               </p>
             ) : (
               <ul className="divide-y divide-slate-200">
                 {pendingDispatches.map((d) => (
-                  <li key={d.materialId} className="px-6 py-4">
+                  <li key={d.materialId} className="px-4 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[16.5px] font-bold text-slate-950">{d.dispatchRef}</span>
+                      <span className="text-[13.5px] font-bold text-slate-950">{d.dispatchRef}</span>
                       <StatusBadge tone="warning" dot>Dispatch Hold</StatusBadge>
                     </div>
-                    <p className="mt-1 text-[15px] text-slate-700">
+                    <p className="mt-1 text-[12.5px] text-slate-700">
                       {d.customerName} • {d.vehicleNumber}
                     </p>
                   </li>
                 ))}
                 {pendingCoas.slice(0, 5).map((c) => (
-                  <li key={c.qcDecisionId} className="px-6 py-4">
+                  <li key={c.qcDecisionId} className="px-4 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[16.5px] font-bold text-slate-950">{c.materialName}</span>
+                      <span className="text-[13.5px] font-bold text-slate-950">{c.materialName}</span>
                       <StatusBadge tone={c.qcDecision === 'QC Approved' ? 'info' : 'danger'}>
                         {c.qcDecision}
                       </StatusBadge>
                     </div>
-                    <p className="mt-1 text-[15px] text-slate-700">
+                    <p className="mt-1 text-[12.5px] text-slate-700">
                       A.R. <span className="font-mono font-semibold">{c.arNumber || '—'}</span>
                     </p>
                   </li>
@@ -175,21 +175,21 @@ export function QaDashboardPage() {
           <CardHeader title="Recent QA Activity" subtitle="Stored independently under bbms:qa:state_v1." />
           <CardContent className="p-0">
             {activities.length === 0 ? (
-              <p className="px-6 py-10 text-center text-[16px] text-slate-600">
+              <p className="px-4 py-7 text-center text-[13.5px] text-slate-600">
                 No QA decisions recorded yet.
               </p>
             ) : (
               <ul className="divide-y divide-slate-200">
                 {activities.slice(0, 6).map((act) => (
-                  <li key={act.id} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
+                  <li key={act.id} className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge tone="neutral">{act.category}</StatusBadge>
-                        <span className="text-[16px] font-bold text-slate-950">{act.action}</span>
+                        <span className="text-[13.5px] font-bold text-slate-950">{act.action}</span>
                       </div>
-                      <p className="mt-1 text-[15px] text-slate-700">{act.summary}</p>
+                      <p className="mt-1 text-[12.5px] text-slate-700">{act.summary}</p>
                     </div>
-                    <div className="shrink-0 text-[14px] text-slate-600 sm:text-right">
+                    <div className="shrink-0 text-[12px] text-slate-600 sm:text-right">
                       <div className="tabular-nums font-medium">{formatDateTime(act.timestamp)}</div>
                       <div>{act.actor}</div>
                     </div>

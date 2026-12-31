@@ -81,6 +81,150 @@ export function validateSecondPersonReview({ reviewerName, relatedTests = [], re
   return { ok: true, reviewer }
 }
 
+function isValidTimestamp(value) {
+  if (!value) return false
+  return Number.isFinite(Date.parse(value))
+}
+
+/**
+ * Shared second-person review evaluator that checks consistency across
+ * `reviewedBy`, `reviewedAt`, and `reviewHistory`.
+ * Never fabricates missing reviewers or timestamps and never mutates input.
+ */
+export function getSecondReviewStatus(request) {
+  const topBy = String(request?.reviewedBy || '').trim()
+  const rawTopAt = request?.reviewedAt || null
+  const hasTopBy = Boolean(topBy)
+  const hasTopAt = isValidTimestamp(rawTopAt)
+  const hasHistoryProp = Array.isArray(request?.reviewHistory)
+  const reviewHistory = hasHistoryProp ? request.reviewHistory : []
+  const hasHistory = reviewHistory.length > 0
+  const hasAnyReview = hasTopBy || Boolean(rawTopAt) || hasHistory
+
+  const issues = []
+
+  if (hasTopBy && !rawTopAt) {
+    issues.push('Top-level reviewer is recorded without a review timestamp.')
+  } else if (hasTopBy && !hasTopAt) {
+    issues.push('Top-level review timestamp is invalid.')
+  } else if (!hasTopBy && rawTopAt) {
+    issues.push('Top-level review timestamp is recorded without a reviewer name.')
+  }
+
+  const malformedHistory = reviewHistory.some(
+    (entry) =>
+      !entry ||
+      !String(entry.reviewedBy || '').trim() ||
+      !isValidTimestamp(entry.reviewedAt)
+  )
+  if (malformedHistory) {
+    issues.push('One or more review history entries are missing a reviewer or valid timestamp.')
+  }
+
+  if (hasHistory) {
+    const latest = reviewHistory[0]
+    const latestBy = String(latest?.reviewedBy || '').trim()
+    const latestAt = latest?.reviewedAt || null
+    const latestValid = Boolean(latestBy) && isValidTimestamp(latestAt)
+
+    if (!hasTopBy || !hasTopAt) {
+      issues.push('Review history exists, but top-level reviewer or timestamp is missing.')
+    } else if (latestValid) {
+      if (norm(latestBy) !== norm(topBy)) {
+        issues.push(
+          `Top-level reviewer ("${topBy}") does not match latest review history entry ("${latestBy}").`
+        )
+      }
+      if (Date.parse(latestAt) !== Date.parse(rawTopAt)) {
+        issues.push('Top-level review timestamp does not match latest review history entry.')
+      }
+    }
+  } else if (hasHistoryProp && (hasTopBy || Boolean(rawTopAt))) {
+    issues.push('Top-level review fields are populated while reviewHistory is empty.')
+  }
+
+  const hasInconsistency = issues.length > 0
+  const isComplete = hasTopBy && hasTopAt && !hasInconsistency
+
+  return {
+    isComplete,
+    hasAnyReview,
+    hasInconsistency,
+    reviewer: topBy,
+    reviewedAt: hasTopAt ? rawTopAt : null,
+    reviewHistory,
+    issues,
+  }
+}
+
+/**
+ * Evaluates non-destructive integrity warnings for QC Approved records.
+ * Flags missing/inconsistent second-person reviews, non-independent reviewers,
+ * or missing/incomplete test records without altering historical data.
+ */
+export function evaluateQcApprovalIntegrity({ request, decision, tests = [] }) {
+  const reviewStatus = getSecondReviewStatus(request)
+  const isApproved =
+    decision?.decision === DECISION_OUTCOMES.APPROVED ||
+    (!decision && request?.status === REQUEST_STATUS.APPROVED)
+
+  if (!isApproved) {
+    return {
+      hasWarning: false,
+      warnings: [],
+      isLegacyUnreviewed: false,
+      reviewStatus,
+    }
+  }
+
+  const warnings = []
+  const isLegacyUnreviewed = !reviewStatus.hasAnyReview
+
+  if (isLegacyUnreviewed) {
+    warnings.push(
+      'Legacy record warning: QC Approved decision has no recorded independent second-person review.'
+    )
+  } else if (reviewStatus.hasInconsistency) {
+    warnings.push(...reviewStatus.issues)
+  } else if (!reviewStatus.isComplete) {
+    warnings.push(
+      'Second-person review is incomplete for this QC Approved decision.'
+    )
+  }
+
+  if (reviewStatus.reviewer) {
+    const analysts = getOriginalAnalysts(tests)
+    if (analysts.some((a) => norm(a) === norm(reviewStatus.reviewer))) {
+      warnings.push(
+        `Independence warning: reviewer "${reviewStatus.reviewer}" matches an original test analyst.`
+      )
+    }
+    if (decision?.decidedBy && norm(decision.decidedBy) === norm(reviewStatus.reviewer)) {
+      warnings.push(
+        `Independence warning: reviewer "${reviewStatus.reviewer}" matches the QC decision maker.`
+      )
+    }
+  }
+
+  if (!Array.isArray(tests) || tests.length === 0) {
+    warnings.push('Test record warning: QC Approved decision has no linked test records.')
+  } else {
+    const incompleteCount = tests.filter((t) => t.status !== TEST_STATUS.COMPLETED).length
+    if (incompleteCount > 0) {
+      warnings.push(
+        `Test status warning: ${incompleteCount} linked test record(s) are not marked Completed.`
+      )
+    }
+  }
+
+  return {
+    hasWarning: warnings.length > 0,
+    warnings,
+    isLegacyUnreviewed,
+    reviewStatus,
+  }
+}
+
 /**
  * Strictly validates QC Decision recording across EVERY approval pathway.
  */
@@ -110,13 +254,20 @@ export function validateQcDecisionInput({
   }
 
   if (decision === DECISION_OUTCOMES.APPROVED) {
-    const reviewer = String(request.reviewedBy || '').trim()
-    if (!reviewer || !request.reviewedAt) {
+    const reviewStatus = getSecondReviewStatus(request)
+    if (!reviewStatus.isComplete) {
+      if (reviewStatus.hasInconsistency) {
+        return {
+          ok: false,
+          error: `Second-person review record is inconsistent: ${reviewStatus.issues[0]} Resolve before recording QC Approved.`,
+        }
+      }
       return {
         ok: false,
         error: 'Second-person review is required before recording QC Approved. Complete 2nd Review first.',
       }
     }
+    const reviewer = reviewStatus.reviewer
     const analysts = getOriginalAnalysts(relatedTests)
     if (analysts.some((a) => norm(a) === norm(reviewer))) {
       return {
@@ -168,4 +319,56 @@ export function validateQcDecisionInput({
   }
 
   return { ok: true }
+}
+
+const LOCKING_REQUEST_STATUSES = new Set([
+  REQUEST_STATUS.APPROVED,
+  REQUEST_STATUS.REJECTED,
+  REQUEST_STATUS.ON_HOLD,
+  REQUEST_STATUS.FURTHER_TESTING,
+])
+
+/**
+ * Determines whether QC test records belonging to a request are locked from editing.
+ * Enforces immutability after independent second-person review, final QC decision,
+ * or QA COA authorisation/rejection.
+ */
+export function evaluateTestEditLock({ request, decisions = [], qaCoaStatus = null }) {
+  if (!request) return { locked: false, reason: '' }
+
+  if (qaCoaStatus && (qaCoaStatus.status === 'Authorised' || qaCoaStatus.status === 'Rejected')) {
+    return {
+      locked: true,
+      reason: `Locked: QA COA is already ${qaCoaStatus.status}. Test results cannot be edited.`,
+    }
+  }
+
+  const hasFinalDecision = (decisions ?? []).some(
+    (d) => d.qcRequestId === request.id
+  )
+  if (hasFinalDecision) {
+    return {
+      locked: true,
+      reason: 'Locked: a final QC decision has already been recorded for this request.',
+    }
+  }
+
+  const reviewStatus = getSecondReviewStatus(request)
+  if (reviewStatus.hasAnyReview) {
+    return {
+      locked: true,
+      reason: reviewStatus.reviewer
+        ? `Locked: second-person review was signed by ${reviewStatus.reviewer}.`
+        : 'Locked: second-person review history exists for this request.',
+    }
+  }
+
+  if (LOCKING_REQUEST_STATUSES.has(request.status)) {
+    return {
+      locked: true,
+      reason: `Locked: request status is ${request.status}.`,
+    }
+  }
+
+  return { locked: false, reason: '' }
 }

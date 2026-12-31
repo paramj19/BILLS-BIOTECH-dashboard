@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { appendAuditEntry } from '../../../core/audit/auditLogService'
 import { useAuth } from '../../../core/auth/useAuth'
 import { useNotifications } from '../../../core/notifications/useNotifications'
+import { usePermission } from '../../../core/permissions/usePermission'
+import { QA_PERMISSIONS } from '../permissions'
 import {
   applyQaDispatchDecision,
   getOutgoingFinishedGoodsDispatches,
@@ -28,6 +31,7 @@ import { QaContext } from './QaContext'
  */
 export function QaProvider({ children }) {
   const { user } = useAuth()
+  const { can } = usePermission()
   const { addNotification, pushToast } = useNotifications()
   const [state, setState] = useState(() => loadQaState())
   const [qcRecords, setQcRecords] = useState(() => getQcCoaRecords())
@@ -39,6 +43,19 @@ export function QaProvider({ children }) {
     saveQaState(state)
   }, [state])
 
+  const ensurePermission = useCallback(
+    (permission, actionLabel) => {
+      if (can(permission)) return true
+      pushToast({
+        title: 'Permission Required',
+        message: `Your role cannot ${actionLabel}.`,
+        severity: 'danger',
+      })
+      return false
+    },
+    [can, pushToast]
+  )
+
   const refreshSources = useCallback(() => {
     setQcRecords(getQcCoaRecords())
     setDispatches(getOutgoingFinishedGoodsDispatches())
@@ -46,19 +63,19 @@ export function QaProvider({ children }) {
 
   const actorName = user?.name || 'QA Reviewer'
 
+  // PURE helper — never triggers localStorage or audit side effects inside setState updaters.
   const appendActivity = useCallback(
-    (list, category, action, summary) =>
-      [
-        {
-          id: `qa-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: nowIso(),
-          category,
-          action,
-          summary,
-          actor: actorName,
-        },
-        ...list,
-      ].slice(0, 100),
+    (list, category, action, summary, timestamp = nowIso()) => [
+      {
+        id: `qa-act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp,
+        category,
+        action,
+        summary,
+        actor: actorName,
+      },
+      ...list,
+    ],
     [actorName]
   )
 
@@ -95,26 +112,38 @@ export function QaProvider({ children }) {
 
   const recordCoaDecision = useCallback(
     ({ qcDecisionId, decisionStatus, remarks = '' }) => {
+      if (!ensurePermission(QA_PERMISSIONS.REVIEW_COA, 'authorise or reject COAs')) {
+        return { ok: false, error: 'Permission required to review COAs.' }
+      }
       const qcRecord = qcRecords.find((r) => r.qcDecisionId === qcDecisionId)
+      const existingReview = (state.coaReviews ?? []).find((r) => r.qcDecisionId === qcDecisionId) ?? null
       const check = validateQaCoaDecision({
         qcRecord,
         decisionStatus,
         reviewerName: actorName,
         remarks,
+        existingReview,
       })
       if (!check.ok) return check
 
       const timestamp = nowIso()
       const cleanRemarks = String(remarks || '').trim()
+      const prevStatus = existingReview?.status ?? COA_QA_STATUS.PENDING
       const historyEntry = {
         status: decisionStatus,
         reviewer: actorName,
         at: timestamp,
         remarks: cleanRemarks || (decisionStatus === COA_QA_STATUS.AUTHORISED ? 'COA authorised by QA.' : ''),
       }
+      const nextReviewId = existingReview?.id || `QA-COA-${Date.now().toString().slice(-6)}`
+      const summary = `A.R. ${qcRecord.arNumber || qcRecord.qcDecisionId} — ${decisionStatus} by ${actorName}.`
 
       setState((prev) => {
         const existing = (prev.coaReviews ?? []).find((r) => r.qcDecisionId === qcDecisionId)
+        // Defensive guard against duplicate updates arriving within the same React tick.
+        if (existing?.status === COA_QA_STATUS.AUTHORISED) {
+          return prev
+        }
         const nextRecord = existing
           ? {
               ...existing,
@@ -125,7 +154,7 @@ export function QaProvider({ children }) {
               history: [historyEntry, ...(existing.history ?? [])],
             }
           : {
-              id: `QA-COA-${Date.now().toString().slice(-6)}`,
+              id: nextReviewId,
               qcDecisionId: qcRecord.qcDecisionId,
               qcRequestId: qcRecord.qcRequestId,
               arNumber: qcRecord.arNumber || '',
@@ -151,9 +180,25 @@ export function QaProvider({ children }) {
             prev.activities,
             'COA',
             `COA ${decisionStatus}`,
-            `A.R. ${qcRecord.arNumber || qcRecord.qcDecisionId} — ${decisionStatus} by ${actorName}.`
+            summary,
+            timestamp
           ),
         }
+      })
+
+      appendAuditEntry({
+        module: 'QA',
+        entity: 'CoaReview',
+        recordId: nextReviewId,
+        action: `COA ${decisionStatus}`,
+        actor: actorName,
+        reason: decisionStatus === COA_QA_STATUS.REJECTED ? cleanRemarks : '',
+        summary,
+        changes: [
+          { field: 'status', before: prevStatus, after: decisionStatus },
+          { field: 'qcDecisionId', before: existingReview?.qcDecisionId || '', after: qcRecord.qcDecisionId },
+        ],
+        timestamp,
       })
 
       addNotification({
@@ -165,24 +210,34 @@ export function QaProvider({ children }) {
       })
       return { ok: true }
     },
-    [qcRecords, actorName, appendActivity, addNotification]
+    [qcRecords, state.coaReviews, actorName, appendActivity, addNotification, ensurePermission]
   )
 
   const recordQualityRelease = useCallback(
     ({ qcDecisionId, status, remarks = '' }) => {
+      if (!ensurePermission(QA_PERMISSIONS.RELEASE, 'record quality release decisions')) {
+        return { ok: false, error: 'Permission required to record quality release decisions.' }
+      }
       const qcRecord = qcRecords.find((r) => r.qcDecisionId === qcDecisionId)
       const coaReview = (state.coaReviews ?? []).find((r) => r.qcDecisionId === qcDecisionId)
+      const existingRelease = (state.qualityReleases ?? []).find(
+        (r) => r.qcDecisionId === qcDecisionId
+      ) ?? null
       const check = validateQualityReleaseDecision({
         qcRecord,
         coaReview,
         status,
         reviewerName: actorName,
         remarks,
+        existingRelease,
       })
       if (!check.ok) return check
 
       const timestamp = nowIso()
       const cleanRemarks = String(remarks || '').trim()
+      const prevStatus = existingRelease?.status ?? RELEASE_STATUS.PENDING
+      const nextReleaseId = existingRelease?.id || `QA-REL-${Date.now().toString().slice(-6)}`
+      const summary = `A.R. ${qcRecord.arNumber || qcRecord.qcDecisionId} marked ${status} by ${actorName}.`
       const historyEntry = {
         status,
         reviewer: actorName,
@@ -194,6 +249,10 @@ export function QaProvider({ children }) {
         const existing = (prev.qualityReleases ?? []).find(
           (r) => r.qcDecisionId === qcDecisionId
         )
+        // Defensive guard against duplicate updates arriving within the same React tick.
+        if (existing?.status === RELEASE_STATUS.RELEASED) {
+          return prev
+        }
         const nextRecord = existing
           ? {
               ...existing,
@@ -204,7 +263,7 @@ export function QaProvider({ children }) {
               history: [historyEntry, ...(existing.history ?? [])],
             }
           : {
-              id: `QA-REL-${Date.now().toString().slice(-6)}`,
+              id: nextReleaseId,
               sourceType: RELEASE_SOURCE_TYPES.MATERIAL_LOT,
               sourceRef: qcRecord.arNumber || qcRecord.qcDecisionId,
               qcDecisionId: qcRecord.qcDecisionId,
@@ -237,9 +296,25 @@ export function QaProvider({ children }) {
             prev.activities,
             'Release',
             `Quality ${status}`,
-            `A.R. ${qcRecord.arNumber || qcRecord.qcDecisionId} marked ${status} by ${actorName}.`
+            summary,
+            timestamp
           ),
         }
+      })
+
+      appendAuditEntry({
+        module: 'QA',
+        entity: 'QualityRelease',
+        recordId: nextReleaseId,
+        action: `Quality ${status}`,
+        actor: actorName,
+        reason: status === RELEASE_STATUS.RELEASED ? '' : cleanRemarks,
+        summary,
+        changes: [
+          { field: 'status', before: prevStatus, after: status },
+          { field: 'arNumber', before: existingRelease?.arNumber || '', after: qcRecord.arNumber || '' },
+        ],
+        timestamp,
       })
 
       addNotification({
@@ -256,11 +331,15 @@ export function QaProvider({ children }) {
       })
       return { ok: true }
     },
-    [qcRecords, state.coaReviews, actorName, appendActivity, addNotification]
+    [qcRecords, state.coaReviews, state.qualityReleases, actorName, appendActivity, addNotification, ensurePermission]
   )
 
   const decideEntryGateDispatch = useCallback(
     ({ materialId, approved, remarks = '' }) => {
+      if (!ensurePermission(QA_PERMISSIONS.RELEASE, 'approve or hold dispatches')) {
+        return { ok: false, error: 'Permission required to approve or hold dispatches.' }
+      }
+      // Single authoritative audit entry is recorded inside entryGateDispatchBridge.applyQaDispatchDecision.
       const res = applyQaDispatchDecision({
         materialId,
         approved,
@@ -288,19 +367,28 @@ export function QaProvider({ children }) {
       })
       return { ok: true }
     },
-    [actorName, appendActivity, addNotification]
+    [actorName, appendActivity, addNotification, ensurePermission]
   )
 
   const resetAllQaDemoData = useCallback(() => {
+    if (!ensurePermission(QA_PERMISSIONS.RESET_DEMO, 'reset QA demo data')) return
     const fresh = resetQaState()
     setState(fresh)
     refreshSources()
+    appendAuditEntry({
+      module: 'QA',
+      entity: 'ModuleData',
+      recordId: 'qa',
+      action: 'Demo Data Reset',
+      actor: actorName,
+      summary: 'QA reviews & releases reset to defaults (Entry Gate, Warehouse, QC & audit log preserved).',
+    })
     pushToast({
       title: 'QA Demo Reset',
       message: 'QA reviews & releases reset. Entry Gate, Warehouse, and QC records were preserved.',
       severity: 'info',
     })
-  }, [refreshSources, pushToast])
+  }, [actorName, refreshSources, pushToast, ensurePermission])
 
   const value = useMemo(
     () => ({

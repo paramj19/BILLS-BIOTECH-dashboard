@@ -7,6 +7,7 @@ import { StatusBadge } from '../../../components/common/StatusBadge'
 import { getQaCoaStatusForDecision } from '../../qa/services/qaReader'
 import { DECISION_OUTCOMES, DECISION_TONE } from '../utils/constants'
 import { formatDateTime } from '../utils/formatters'
+import { evaluateQcApprovalIntegrity } from '../utils/qcRules'
 
 function formatDateOrUnspecified(dateVal) {
   if (!dateVal) return 'Not Specified'
@@ -26,6 +27,8 @@ export function CoaPrintModal({ open, onClose, decision, request, tests = [] }) 
 
   const isApproved = decision.decision === DECISION_OUTCOMES.APPROVED
   const qaCoa = getQaCoaStatusForDecision(decision.id)
+  const integrity = evaluateQcApprovalIntegrity({ request, decision, tests })
+  const reviewStatus = integrity.reviewStatus
   const releasedQtyLabel = isApproved
     ? `${decision.releasedQty ?? request?.receivedQty ?? 0} ${decision.releasedUnit || request?.unit || ''}`.trim()
     : '0 (Not Released)'
@@ -122,7 +125,15 @@ export function CoaPrintModal({ open, onClose, decision, request, tests = [] }) 
           </div>
           <div>
             <span className="text-slate-600">2nd-Person Reviewer: </span>
-            <strong>{request?.reviewedBy || 'Not recorded'}</strong>
+            {reviewStatus.isComplete ? (
+              <strong>{reviewStatus.reviewer}</strong>
+            ) : reviewStatus.hasInconsistency ? (
+              <strong className="text-amber-800">
+                {reviewStatus.reviewer || 'Inconsistent record'} (Inconsistent)
+              </strong>
+            ) : (
+              <strong className="text-rose-800">Not recorded — Missing review</strong>
+            )}
           </div>
           <div>
             <span className="text-slate-600">QA Authorisation: </span>
@@ -146,6 +157,19 @@ export function CoaPrintModal({ open, onClose, decision, request, tests = [] }) 
             </div>
           )}
         </div>
+
+        {integrity.hasWarning && (
+          <div className="mt-4 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3 text-[14.5px] text-amber-950">
+            <div className="font-bold uppercase tracking-wide text-amber-900">
+              Integrity Warning (Non-Destructive Notice)
+            </div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {integrity.warnings.map((w, idx) => (
+                <li key={idx}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <p className="mt-5 text-center text-[13.5px] font-medium text-slate-600">
           DEMO FORMAT ONLY — Not an official validated COA. Final batch release requires QA approval.

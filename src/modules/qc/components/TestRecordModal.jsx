@@ -50,6 +50,7 @@ function TestRecordFormContent({ samples, defaultSampleId, initialTest, onClose,
   const [causeRemarks, setCauseRemarks] = useState(
     () => initialTest?.causeTag?.remarks || ''
   )
+  const [editReason, setEditReason] = useState('')
   const [error, setError] = useState('')
   const templates = form.track === 'Micro' ? DEMO_MICRO_TEMPLATES : DEMO_CHEMISTRY_TEMPLATES
 
@@ -74,7 +75,16 @@ function TestRecordFormContent({ samples, defaultSampleId, initialTest, onClose,
           remarks: causeRemarks.trim(),
         }
       : null
-    onSave({ ...form, causeTag, status: nextStatus })
+    const res = onSave({
+      ...form,
+      causeTag,
+      status: nextStatus,
+      ...(initialTest ? { editReason: editReason.trim() } : {}),
+    })
+    if (res && res.ok === false) {
+      setError(res.error || 'Could not save test record.')
+      return
+    }
     onClose()
   }
 
@@ -104,7 +114,7 @@ function TestRecordFormContent({ samples, defaultSampleId, initialTest, onClose,
     >
       <div className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[15.5px] font-medium text-rose-800">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}
@@ -183,7 +193,7 @@ function TestRecordFormContent({ samples, defaultSampleId, initialTest, onClose,
         </div>
 
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-[15.5px] font-semibold text-slate-800">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-800">
             <Paperclip className="h-5 w-5 text-slate-500" />
             Attachment Placeholder (Future Integration)
           </div>
@@ -205,11 +215,21 @@ function TestRecordFormContent({ samples, defaultSampleId, initialTest, onClose,
           placeholder="Additional analyst notes..."
         />
 
+        {initialTest && (
+          <Input
+            id="tst-edit-reason"
+            label="Reason for Edit (Optional — logged in edit history)"
+            value={editReason}
+            onChange={(e) => setEditReason(e.target.value)}
+            placeholder="e.g., Corrected typo before second-person review"
+          />
+        )}
+
         <div className="rounded-xl border border-slate-200 bg-slate-50">
           <button
             type="button"
             onClick={() => setShowCause((p) => !p)}
-            className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-[15.5px] font-semibold text-slate-800"
+            className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-[13px] font-semibold text-slate-800"
           >
             <span>Failure Investigation Tag (Optional)</span>
             {showCause ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}

@@ -1,6 +1,7 @@
 import { readStorage, removeStorage, writeStorage } from '../../../core/storage/storageService'
 import { createQcSeedData } from '../data/seedData'
 import { DECISION_OUTCOMES, SAMPLE_SOURCES } from '../utils/constants'
+import { evaluateQcApprovalIntegrity } from '../utils/qcRules'
 
 const MODULE_SCOPE = 'qc'
 const DATA_KEY = 'state_v1'
@@ -25,7 +26,7 @@ export function migrateQcState(saved) {
     reviewRemark: r.reviewRemark || '',
     reviewHistory: Array.isArray(r.reviewHistory)
       ? r.reviewHistory
-      : r.reviewedBy && r.reviewedAt
+      : r.reviewedBy && r.reviewedAt && Number.isFinite(Date.parse(r.reviewedAt))
       ? [
           {
             reviewedBy: r.reviewedBy,
@@ -67,18 +68,68 @@ export function migrateQcState(saved) {
     arNumber: t.arNumber || reqById.get(t.qcRequestId)?.arNumber || '',
     causeTag: t.causeTag || null,
     causeHistory: Array.isArray(t.causeHistory) ? t.causeHistory : t.causeTag ? [t.causeTag] : [],
+    editHistory: Array.isArray(t.editHistory) ? t.editHistory : [],
   }))
 
   const labItems = Array.isArray(saved.labItems)
     ? saved.labItems
     : createQcSeedData().labItems
 
+  // Non-destructive integrity checks for legacy QC Approved records.
+  // Never fabricates reviewers/timestamps or modifies historical decisions/tests.
+  const testsByReq = new Map()
+  for (const t of testRecords) {
+    const list = testsByReq.get(t.qcRequestId) ?? []
+    list.push(t)
+    testsByReq.set(t.qcRequestId, list)
+  }
+  const decisionByReq = new Map()
+  for (const d of decisions) {
+    if (!decisionByReq.has(d.qcRequestId)) decisionByReq.set(d.qcRequestId, d)
+  }
+
+  const annotatedRequests = testingRequests.map((r) => {
+    const integrity = evaluateQcApprovalIntegrity({
+      request: r,
+      decision: decisionByReq.get(r.id) ?? null,
+      tests: testsByReq.get(r.id) ?? [],
+    })
+    return {
+      ...r,
+      integrityWarning: integrity.hasWarning
+        ? {
+            hasWarning: true,
+            isLegacyUnreviewed: integrity.isLegacyUnreviewed,
+            warnings: integrity.warnings,
+          }
+        : null,
+    }
+  })
+
+  const annotatedDecisions = decisions.map((d) => {
+    const integrity = evaluateQcApprovalIntegrity({
+      request: reqById.get(d.qcRequestId) ?? null,
+      decision: d,
+      tests: testsByReq.get(d.qcRequestId) ?? [],
+    })
+    return {
+      ...d,
+      integrityWarning: integrity.hasWarning
+        ? {
+            hasWarning: true,
+            isLegacyUnreviewed: integrity.isLegacyUnreviewed,
+            warnings: integrity.warnings,
+          }
+        : null,
+    }
+  })
+
   return {
     ...saved,
-    testingRequests,
+    testingRequests: annotatedRequests,
     samples,
     testRecords,
-    decisions,
+    decisions: annotatedDecisions,
     activities: saved.activities ?? [],
     instrumentLogs: Array.isArray(saved.instrumentLogs) ? saved.instrumentLogs : [],
     labItems,

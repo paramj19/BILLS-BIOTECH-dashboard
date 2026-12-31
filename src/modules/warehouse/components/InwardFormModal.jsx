@@ -11,6 +11,7 @@ import {
   listMaterials,
   registerMaterial,
 } from '../../../core/materials/materialMasterService'
+import { useAuth } from '../../../core/auth/useAuth'
 import { CORE_PERMISSIONS } from '../../../core/permissions/permissions'
 import { usePermission } from '../../../core/permissions/usePermission'
 import { MATERIAL_CLASSES, STORAGE_LOCATIONS, UNITS } from '../utils/constants'
@@ -18,6 +19,7 @@ import { formatDateTime } from '../utils/formatters'
 import { LockedTimestampBox } from './LockedTimestampBox'
 
 function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
+  const { user } = useAuth()
   const { can } = usePermission()
   const canManageMaterials = can(CORE_PERMISSIONS.MATERIALS_MANAGE)
 
@@ -104,7 +106,7 @@ function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
   }
 
   const handleQuickRegister = (payload) => {
-    const res = registerMaterial(payload)
+    const res = registerMaterial({ ...payload, actor: user?.name || 'Warehouse Supervisor' })
     if (res.ok) {
       setMaterials(listMaterials({ includeInactive: true }))
       handleSelectMaterial(res.material)
@@ -162,7 +164,7 @@ function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
         key={item.key}
         type="button"
         onClick={() => handleChange(item.key, !active)}
-        className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+        className={`flex min-h-[40px] cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
           active ? activeClass : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
         }`}
       >
@@ -171,7 +173,7 @@ function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
         ) : (
           <Square className="h-6 w-6 shrink-0 text-slate-400" />
         )}
-        <span className="text-[15.5px] font-semibold">{item.label}</span>
+        <span className="text-[13px] font-semibold">{item.label}</span>
       </button>
     )
   }
@@ -197,10 +199,10 @@ function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
       >
         <form id="inward-form" onSubmit={handleSubmit} className="space-y-5">
           <div className="rounded-xl border border-slate-300 bg-slate-50 p-4">
-            <div className="mb-2 text-[14.5px] font-bold tracking-wide text-blue-800 uppercase">
+            <div className="mb-2 text-[12.5px] font-bold tracking-wide text-blue-800 uppercase">
               From Entry Gate (Read-Only)
             </div>
-            <div className="grid grid-cols-1 gap-2.5 text-[16px] sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 text-[13.5px] sm:grid-cols-2 lg:grid-cols-3">
               <div><span className="text-slate-600">PO No.: </span><span className="font-mono font-semibold">{source.poNumber}</span></div>
               <div><span className="text-slate-600">Vehicle: </span><span className="font-mono font-semibold">{source.vehicleNumber}</span></div>
               <div><span className="text-slate-600">Gate Arrival: </span><span>{formatDateTime(source.gateArrivalTime)}</span></div>
@@ -220,7 +222,7 @@ function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
             }}
           />
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[15px] text-blue-950">
+          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[12.5px] text-blue-950">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
             <span>
               {initialInward?.arNumber ? (
@@ -303,7 +305,7 @@ function InwardFormContent({ gateArrival, initialInward, onClose, onSave }) {
             <button
               type="button"
               onClick={() => setShowOptional((prev) => !prev)}
-              className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-[16px] font-semibold text-slate-800"
+              className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-[13.5px] font-semibold text-slate-800"
             >
               <span>More Details (Optional: Dates, Supplier COA, Labels, Checklist)</span>
               {showOptional ? <ChevronUp className="h-5 w-5 shrink-0" /> : <ChevronDown className="h-5 w-5 shrink-0" />}

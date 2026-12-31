@@ -49,7 +49,7 @@ function NewHandoverForm({ eligibleLots, onClose, onCreate }) {
       }
     >
       {eligibleLots.length === 0 ? (
-        <p className="text-[17px] text-slate-700">
+        <p className="text-[14px] text-slate-700">
           All quarantined lots already have an active QC handover request.
         </p>
       ) : (
@@ -100,7 +100,7 @@ export function QcHandoverPage() {
   } = useWarehouse()
   const { can } = usePermission()
   const canOpenQc = can(QC_PERMISSIONS.VIEW)
-  const canSendToQc = can(WAREHOUSE_PERMISSIONS.MANAGE_QUARANTINE)
+  const canSendToQc = can(WAREHOUSE_PERMISSIONS.QC_HANDOVER)
 
   const [newOpen, setNewOpen] = useState(false)
   const [detailTarget, setDetailTarget] = useState(null)
@@ -126,7 +126,7 @@ export function QcHandoverPage() {
       key: 'id',
       header: 'A.R. Number',
       render: (row) => (
-        <div className="font-mono text-[16px] font-bold text-blue-800">
+        <div className="font-mono text-[13.5px] font-bold text-blue-800">
           {row.arNumber || 'Pending Confirmation'}
         </div>
       ),
@@ -136,8 +136,8 @@ export function QcHandoverPage() {
       header: 'Material & Supplier',
       render: (row) => (
         <div>
-          <div className="text-[17px] font-bold text-slate-950">{row.materialName}</div>
-          <div className="text-[15.5px] text-slate-700">
+          <div className="text-[14px] font-bold text-slate-950">{row.materialName}</div>
+          <div className="text-[13px] text-slate-700">
             {row.supplierName}{row.batchNumber ? ` • Batch ${row.batchNumber}` : ''}
           </div>
         </div>
@@ -147,7 +147,7 @@ export function QcHandoverPage() {
       key: 'qty',
       header: 'Quantity',
       render: (row) => (
-        <span className="tabular-nums text-[17px] font-bold text-slate-950">
+        <span className="tabular-nums text-[14px] font-bold text-slate-950">
           {row.quantity} {row.unit}
         </span>
       ),
@@ -174,7 +174,7 @@ export function QcHandoverPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Warehouse → QC"
         title="QC Handover"
@@ -195,7 +195,7 @@ export function QcHandoverPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-300 bg-blue-50 px-5 py-4 text-[16px] text-blue-950">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-300 bg-blue-50 px-4 py-2.5 text-[13.5px] text-blue-950">
         <div className="flex items-start gap-3">
           <Info className="mt-0.5 h-5.5 w-5.5 shrink-0 text-blue-700" />
           <span>
@@ -205,7 +205,7 @@ export function QcHandoverPage() {
         {canOpenQc && (
           <Link
             to="/qc/requests"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-[15.5px] font-semibold text-white hover:bg-blue-800"
+            className="inline-flex min-h-[36px] items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-[13px] font-semibold text-white hover:bg-blue-800"
           >
             Open QC Requests
             <ArrowRight className="h-4.5 w-4.5" />
@@ -257,8 +257,8 @@ export function QcHandoverPage() {
         }
         extraContent={
           detailTarget?.rejectionReason && (
-            <div className="rounded-xl border border-rose-300 bg-rose-50 px-4.5 py-3.5 text-[16px] text-rose-950">
-              <div className="text-[15.5px] font-bold tracking-wide text-rose-800 uppercase">
+            <div className="rounded-xl border border-rose-300 bg-rose-50 px-4.5 py-3.5 text-[13.5px] text-rose-950">
+              <div className="text-[13px] font-bold tracking-wide text-rose-800 uppercase">
                 QC Rejection Reason
               </div>
               <p className="mt-1">{detailTarget.rejectionReason}</p>

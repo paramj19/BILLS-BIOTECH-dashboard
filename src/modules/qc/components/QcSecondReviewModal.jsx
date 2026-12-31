@@ -61,18 +61,18 @@ function SecondReviewFormContent({ request, tests, onClose, onConfirm }) {
       }
     >
       <form id="qc-second-review-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-[15.5px] text-slate-800">
+        <div className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-[13px] text-slate-800">
           <div>
             <span className="font-semibold text-slate-950">Original Analyst(s): </span>
             {analysts.length > 0 ? analysts.join(', ') : 'None recorded'}
           </div>
-          <p className="mt-1 text-[14.5px] text-slate-600">
+          <p className="mt-1 text-[12.5px] text-slate-600">
             The reviewer must be different from the original analyst before QC Approved can be recorded. (Demo identity switcher for prototype testing.)
           </p>
         </div>
 
         {isSelfReview && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-[15.5px] text-amber-950">
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-[13px] text-amber-950">
             <AlertTriangle className="mt-0.5 h-5.5 w-5.5 shrink-0 text-amber-700" />
             <span>
               <strong>Self-review blocked:</strong> {reviewerName} recorded test results on this request. Select an independent reviewer.
@@ -81,7 +81,7 @@ function SecondReviewFormContent({ request, tests, onClose, onConfirm }) {
         )}
 
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[15.5px] font-medium text-rose-800">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800">
             {error}
           </div>
         )}

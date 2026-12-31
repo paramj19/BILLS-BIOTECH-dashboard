@@ -40,15 +40,15 @@ export function CoaReviewPage() {
     {
       key: 'arNumber',
       header: 'A.R. Number',
-      render: (r) => <span className="font-mono text-[16px] font-bold text-blue-800">{r.arNumber || '—'}</span>,
+      render: (r) => <span className="font-mono text-[13.5px] font-bold text-blue-800">{r.arNumber || '—'}</span>,
     },
     {
       key: 'material',
       header: 'Material & Code',
       render: (r) => (
         <div>
-          <div className="text-[16.5px] font-bold text-slate-950">{r.materialName}</div>
-          <div className="font-mono text-[14.5px] text-slate-600">
+          <div className="text-[13.5px] font-bold text-slate-950">{r.materialName}</div>
+          <div className="font-mono text-[12.5px] text-slate-600">
             {r.materialCode}{r.batchNumber ? ` • Batch ${r.batchNumber}` : ''}
           </div>
         </div>
@@ -58,9 +58,16 @@ export function CoaReviewPage() {
       key: 'qc',
       header: 'QC Decision',
       render: (r) => (
-        <StatusBadge tone={r.qcDecision === 'QC Approved' ? 'success' : 'danger'}>
-          {r.qcDecision}
-        </StatusBadge>
+        <div className="space-y-1">
+          <StatusBadge tone={r.qcDecision === 'QC Approved' ? 'success' : 'danger'}>
+            {r.qcDecision}
+          </StatusBadge>
+          {r.qcIntegrityWarning?.hasWarning && (
+            <div>
+              <StatusBadge tone="warning">Integrity Warning</StatusBadge>
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -72,7 +79,7 @@ export function CoaReviewPage() {
             {r.qaStatus}
           </StatusBadge>
           {r.qaReview?.reviewer && (
-            <div className="mt-1 text-[13.5px] text-slate-600">
+            <div className="mt-1 text-[12px] text-slate-600">
               {r.qaReview.reviewer} • {formatDateTime(r.qaReview.reviewedAt)}
             </div>
           )}
@@ -93,7 +100,7 @@ export function CoaReviewPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Quality Assurance"
         title="COA Review & Authorisation"
@@ -109,20 +116,20 @@ export function CoaReviewPage() {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search A.R. number, material, code..."
-              className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-12 text-[17px] text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-9 text-[14px] text-slate-950 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[52px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[16.5px] text-slate-900"
+            className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[13.5px] text-slate-900"
             aria-label="Filter COA QA status"
           >
             <option value="All">All Statuses</option>
