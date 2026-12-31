@@ -134,14 +134,8 @@ export function MaterialMovementPage() {
               At Dock
             </Button>
           )}
-          {canEdit && row.status === MATERIAL_STATUS.RECEIVED && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => advanceIncomingMaterial(row.id, MATERIAL_STATUS.EXITED)}
-            >
-              Mark Exited
-            </Button>
+          {row.status === MATERIAL_STATUS.RECEIVED && (
+            <StatusBadge tone="success">Warehouse Takes Over</StatusBadge>
           )}
           <Button variant="secondary" size="sm" onClick={() => setDetailMaterial(row)}>
             Details
@@ -362,7 +356,9 @@ export function MaterialMovementPage() {
                   { label: 'Vehicle Number', value: detailMaterial.vehicleNumber },
                   { label: 'Driver', value: detailMaterial.driverDetails },
                   { label: 'Arrival Time', value: formatDateTime(detailMaterial.arrivalTime) },
-                  { label: 'Exit Time', value: formatDateTime(detailMaterial.departureTime) },
+                  ...(detailMaterial.departureTime
+                    ? [{ label: 'Exit Time (Legacy)', value: formatDateTime(detailMaterial.departureTime) }]
+                    : []),
                   { label: 'Material', value: detailMaterial.materialDescription, fullWidth: true },
                   { label: 'Notes', value: detailMaterial.remarks || '—', fullWidth: true },
                 ]

@@ -21,6 +21,7 @@ const suites = [
   'qa_coa_finalisation_test.mjs',
   'duplicate_react_key_test.mjs',
   'wave1_final_m01_m02_test.mjs',
+  'entry_gate_incoming_workflow_test.mjs',
 ]
 
 const summary = []

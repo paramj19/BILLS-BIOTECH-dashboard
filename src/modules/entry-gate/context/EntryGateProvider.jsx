@@ -816,20 +816,50 @@ export function EntryGateProvider({ children }) {
   // (QaProvider.decideEntryGateDispatch -> entryGateDispatchBridge.applyQaDispatchDecision).
   const advanceIncomingMaterial = useCallback(
     (id, nextStatus) => {
-      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'process material movements')) return
+      if (!ensurePermission(ENTRY_GATE_PERMISSIONS.EDIT, 'process material movements')) {
+        return { ok: false, error: 'Permission required to process material movements.' }
+      }
       const target = state.materials.find((m) => m.id === id)
-      if (!target) return
+      if (!target) return { ok: false, error: 'Record not found.' }
+
+      if (target.direction !== MATERIAL_DIRECTIONS.INCOMING) {
+        return {
+          ok: false,
+          error: 'Only incoming material records can be advanced to Warehouse dock handover.',
+        }
+      }
+
+      // Incoming workflow strictly ends at Warehouse handover (Arrived -> At Dock -> Warehouse Takes Over).
+      if (nextStatus !== MATERIAL_STATUS.RECEIVED) {
+        pushToast({
+          title: 'Action Not Permitted',
+          message:
+            'Incoming materials cannot be marked exited. Handover completes once Warehouse takes over at the dock.',
+          severity: 'warning',
+        })
+        return {
+          ok: false,
+          error:
+            'Incoming materials cannot be marked exited. Workflow completes at Warehouse handover.',
+        }
+      }
+
+      if (target.status !== MATERIAL_STATUS.REGISTERED) {
+        return {
+          ok: false,
+          error: 'Only registered incoming materials can be moved to Inside / At Warehouse Dock.',
+        }
+      }
+
       const timestamp = nowIso()
-      const summary = `${id} marked ${nextStatus}.`
+      const summary = `${id} marked ${MATERIAL_STATUS.RECEIVED}.`
       setState((prev) => ({
         ...prev,
         materials: prev.materials.map((m) =>
           m.id === id
             ? {
                 ...m,
-                status: nextStatus,
-                departureTime:
-                  nextStatus === MATERIAL_STATUS.EXITED ? timestamp : m.departureTime,
+                status: MATERIAL_STATUS.RECEIVED,
                 updatedAt: timestamp,
               }
             : m
@@ -843,14 +873,15 @@ export function EntryGateProvider({ children }) {
         action: 'Incoming Status Updated',
         actor: actorName,
         summary,
-        changes: [{ field: 'status', before: target.status, after: nextStatus }],
+        changes: [{ field: 'status', before: target.status, after: MATERIAL_STATUS.RECEIVED }],
         timestamp,
       })
       pushToast({
         title: 'Incoming Status Updated',
-        message: `Record ${id} moved to ${nextStatus}.`,
+        message: `Record ${id} moved to ${MATERIAL_STATUS.RECEIVED} — ready for Warehouse takeover.`,
         severity: 'success',
       })
+      return { ok: true }
     },
     [state.materials, actorName, appendActivity, pushToast, ensurePermission]
   )
